@@ -1,0 +1,225 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { h, required } from "../../shared/dom";
+import { formatPairingCode, manualAddresses, timeAgo } from "./format";
+import type { StateView } from "./state";
+
+const STATE_EVENT = "state";
+const CLOCK_REFRESH_MS = 30_000;
+const ACTIVITY_SHOWN = 8;
+
+const app = required("app", HTMLElement);
+const hostNameLabel = required("host-name", HTMLParagraphElement);
+
+let current: StateView | null = null;
+// A phone whose Remove button was pressed once and now asks to be pressed again.
+let confirmingRemoval: string | null = null;
+let actionError: string | null = null;
+
+function nowSeconds(): number {
+    return Date.now() / 1000;
+}
+
+// Runs a command and shows its error, if any, under the pairing card.
+async function run(command: string, args: Record<string, unknown> = {}): Promise<void> {
+    try {
+        await invoke(command, args);
+        actionError = null;
+    } catch (error: unknown) {
+        actionError = typeof error === "string" ? error : "That did not work. Please try again.";
+    }
+    render();
+}
+
+function notices(state: StateView): HTMLElement[] {
+    const list: HTMLElement[] = [];
+    if (state.publicNetwork) {
+        list.push(
+            h("section", { className: "notice" }, [
+                h("p", {
+                    text: "This PC is on a Public network, so Windows Firewall blocks phones from reaching it.",
+                }),
+                h("p", { text: "Set this network to Private, or connect to a network you trust." }),
+                h("button", {
+                    text: "Open network settings",
+                    onClick: () => void run("open_network_settings"),
+                }),
+            ]),
+        );
+    }
+    if (state.protectedWindow) {
+        list.push(
+            h("section", { className: "notice" }, [
+                h("p", {
+                    text: "The window in front runs as administrator. Windows does not let Remote Cursor control it. Click another window to carry on.",
+                }),
+            ]),
+        );
+    }
+    if (state.discoveryError !== null) {
+        list.push(
+            h("section", { className: "notice" }, [
+                h("p", { text: state.discoveryError }),
+                h("p", { text: "Phones can still connect by typing an address shown below." }),
+            ]),
+        );
+    }
+    return list;
+}
+
+function pairingCard(state: StateView): HTMLElement {
+    const addresses = manualAddresses(state.addresses, state.port);
+    const codeBlock = state.pairingLocked
+        ? h("p", {
+              className: "notice bad",
+              text: "Pairing is paused after too many wrong codes. Make a new code when you are ready.",
+          })
+        : h("p", { className: "code", text: formatPairingCode(state.pairingCode ?? "") });
+    return h("section", { className: "card" }, [
+        h("h2", { text: "Pair a phone" }),
+        codeBlock,
+        h("p", {
+            className: "muted",
+            text: "Open Remote Cursor on your phone, pick this PC and type the code. Both need to be on the same Wi-Fi.",
+        }),
+        h("div", { className: "row" }, [
+            h("button", { text: "New code", onClick: () => void run("renew_code") }),
+        ]),
+        addresses.length > 0 &&
+            h("p", { className: "muted" }, [
+                "If your phone does not list this PC, add it by address: ",
+                h("span", { className: "address", text: addresses.join(", ") }),
+            ]),
+        actionError !== null && h("p", { className: "error", text: actionError }),
+    ]);
+}
+
+function connectedCard(state: StateView): HTMLElement {
+    const connected = state.connected;
+    if (connected === null) {
+        return h("section", { className: "card" }, [
+            h("h2", { text: "Connected phone" }),
+            h("div", { className: "row" }, [
+                h("span", { className: "dot" }),
+                h("span", { className: "muted", text: "No phone connected" }),
+            ]),
+        ]);
+    }
+    return h("section", { className: "card" }, [
+        h("h2", { text: "Connected phone" }),
+        h("div", { className: "row" }, [
+            h("span", { className: "dot on" }),
+            h("div", { className: "grow" }, [
+                h("div", { text: connected.deviceName }),
+                h("div", {
+                    className: "muted",
+                    text: `Connected ${timeAgo(connected.since, nowSeconds())}`,
+                }),
+            ]),
+            h("button", { text: "Disconnect", onClick: () => void run("disconnect_phone") }),
+        ]),
+    ]);
+}
+
+function devicesCard(state: StateView): HTMLElement {
+    if (state.devices.length === 0) {
+        return h("section", { className: "card" }, [
+            h("h2", { text: "Paired phones" }),
+            h("p", { className: "muted", text: "None yet." }),
+        ]);
+    }
+    const items = state.devices.map((device) => {
+        const confirming = confirmingRemoval === device.id;
+        return h("li", {}, [
+            h("div", { className: "grow" }, [
+                h("div", { text: device.name }),
+                h("div", { className: "muted", text: `Paired ${timeAgo(device.pairedAt, nowSeconds())}` }),
+            ]),
+            h("button", {
+                className: "danger",
+                text: confirming ? "Remove for good" : "Remove",
+                onClick: () => {
+                    if (!confirming) {
+                        confirmingRemoval = device.id;
+                        render();
+                        return;
+                    }
+                    confirmingRemoval = null;
+                    void run("remove_device", { id: device.id });
+                },
+            }),
+        ]);
+    });
+    return h("section", { className: "card" }, [
+        h("h2", { text: "Paired phones" }),
+        h("ul", { className: "list" }, items),
+    ]);
+}
+
+function activityCard(state: StateView): HTMLElement | null {
+    if (state.activity.length === 0) {
+        return null;
+    }
+    const items = state.activity
+        .slice(0, ACTIVITY_SHOWN)
+        .map((entry) =>
+            h("li", {}, [
+                h("time", { text: timeAgo(entry.at, nowSeconds()) }),
+                h("span", { className: "grow", text: entry.text }),
+            ]),
+        );
+    return h("section", { className: "card" }, [
+        h("h2", { text: "Activity" }),
+        h("ul", { className: "list activity" }, items),
+    ]);
+}
+
+function render(): void {
+    const state = current;
+    if (state === null) {
+        app.replaceChildren(h("p", { className: "muted", text: "Starting..." }));
+        return;
+    }
+    if (state.fatalError !== null) {
+        hostNameLabel.textContent = "";
+        app.replaceChildren(
+            h("section", { className: "notice bad" }, [
+                h("p", { text: "Remote Cursor could not start." }),
+                h("p", { text: state.fatalError }),
+            ]),
+        );
+        return;
+    }
+    hostNameLabel.textContent = state.hostName;
+    if (confirmingRemoval !== null && !state.devices.some((device) => device.id === confirmingRemoval)) {
+        confirmingRemoval = null;
+    }
+    app.replaceChildren(
+        ...notices(state),
+        connectedCard(state),
+        pairingCard(state),
+        devicesCard(state),
+        ...[activityCard(state)].filter((card): card is HTMLElement => card !== null),
+    );
+}
+
+async function start(): Promise<void> {
+    render();
+    // Listen first so no change is lost between the first read and the subscription.
+    await listen<StateView>(STATE_EVENT, (event) => {
+        current = event.payload;
+        render();
+    });
+    current = await invoke<StateView>("get_state");
+    render();
+    window.setInterval(render, CLOCK_REFRESH_MS);
+}
+
+start().catch((error: unknown) => {
+    app.replaceChildren(
+        h("section", { className: "notice bad" }, [
+            h("p", { text: "The window could not reach Remote Cursor." }),
+            h("p", { text: String(error) }),
+        ]),
+    );
+});

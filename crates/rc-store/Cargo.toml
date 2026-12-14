@@ -1,0 +1,16 @@
+[package]
+name = "rc-store"
+description = "Small file helpers shared by the Remote Cursor PC and phone apps."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+getrandom.workspace = true
+
+[lints]
+workspace = true

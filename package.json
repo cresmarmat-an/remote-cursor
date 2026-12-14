@@ -1,0 +1,28 @@
+{
+  "name": "remote-cursor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Remote Cursor: use your phone as the keyboard and mouse of your PC.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev:host": "vite --config host/vite.config.ts",
+    "build:host": "npm run typecheck && vite build --config host/vite.config.ts",
+    "dev:phone": "vite --config phone/vite.config.ts",
+    "build:phone": "npm run typecheck && vite build --config phone/vite.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "host": "cd host && tauri",
+    "phone": "cd phone && tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

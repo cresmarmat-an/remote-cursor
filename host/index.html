@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Remote Cursor</title>
+        <link rel="stylesheet" href="../shared/theme.css" />
+        <link rel="stylesheet" href="./src/style.css" />
+    </head>
+    <body>
+        <header class="top">
+            <img class="logo" src="../assets/brand/logo.svg" alt="" width="34" height="34" />
+            <div class="grow">
+                <h1>Remote Cursor</h1>
+                <p id="host-name" class="muted"></p>
+            </div>
+        </header>
+        <main id="app" aria-live="polite"></main>
+        <footer class="muted">Closing this window keeps Remote Cursor running in the tray.</footer>
+        <script type="module" src="./src/main.ts"></script>
+    </body>
+</html>

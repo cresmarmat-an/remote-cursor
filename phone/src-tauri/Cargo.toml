@@ -1,0 +1,33 @@
+[package]
+name = "remote-cursor-phone"
+description = "Remote Cursor for the phone: a trackpad and keyboard for a paired PC."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+# Android loads the cdylib; the suffixed name keeps it apart from the desktop binary.
+name = "remote_cursor_phone_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+rc-protocol.workspace = true
+rc-link.workspace = true
+rc-store.workspace = true
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+getrandom.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

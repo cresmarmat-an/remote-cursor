@@ -1,0 +1,16 @@
+[package]
+name = "rc-protocol"
+description = "Wire messages shared by the Remote Cursor host and phone apps."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+postcard.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

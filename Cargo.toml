@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rc-protocol",
+    "crates/rc-link",
+    "crates/rc-windows",
+    "crates/rc-store",
+    "host/src-tauri",
+    "phone/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/cresmarmat-an/remote-cursor"
+rust-version = "1.88"
+
+[workspace.dependencies]
+rc-protocol = { path = "crates/rc-protocol" }
+rc-link = { path = "crates/rc-link" }
+rc-store = { path = "crates/rc-store" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["net", "io-util", "time", "rt", "sync", "macros"] }
+snow = "0.10.3"
+spake2 = "0.4.0"
+getrandom = "0.3.4"
+tauri = { version = "2.13.1", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

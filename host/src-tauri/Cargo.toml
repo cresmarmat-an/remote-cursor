@@ -1,0 +1,37 @@
+[package]
+name = "remote-cursor-host"
+description = "Remote Cursor for the PC: receives input from the phone and types and clicks for it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+# The suffixed name keeps the library from clashing with the binary on Windows.
+name = "remote_cursor_host_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+rc-protocol.workspace = true
+rc-link.workspace = true
+rc-store.workspace = true
+tauri = { workspace = true, features = ["tray-icon"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+getrandom.workspace = true
+tauri-plugin-single-instance = "2.5.5"
+
+[target.'cfg(windows)'.dependencies]
+rc-windows = { path = "../../crates/rc-windows" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

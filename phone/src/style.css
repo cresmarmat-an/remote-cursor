@@ -1,0 +1,338 @@
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+#app {
+    height: 100%;
+}
+
+.screen {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+}
+
+.screen.control {
+    overflow: hidden;
+    gap: 8px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+}
+
+.bar h1 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.logo {
+    border-radius: 8px;
+}
+
+.icon-button {
+    padding: 8px 12px;
+    font-size: 14px;
+}
+
+.title-stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.list {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.host {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.host-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    padding: 12px 14px;
+    min-width: 0;
+}
+
+.host-main .grow {
+    display: flex;
+    flex-direction: column;
+}
+
+.host-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.small {
+    font-size: 13px;
+}
+
+.small-button {
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.center {
+    text-align: center;
+}
+
+.error {
+    color: var(--bad);
+    margin: 0;
+    min-height: 1em;
+}
+
+.error:empty {
+    display: none;
+}
+
+.notice[hidden] {
+    display: none;
+}
+
+.code-input {
+    font-family: var(--mono);
+    font-size: 32px;
+    letter-spacing: 0.3em;
+    text-align: center;
+    padding: 14px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.toggle .grow {
+    display: flex;
+    flex-direction: column;
+}
+
+.toggle input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+}
+
+input[type="range"] {
+    padding: 0;
+    accent-color: var(--accent);
+    background: none;
+    border: none;
+}
+
+/* Control screen */
+
+.surface-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 120px;
+    display: flex;
+}
+
+.surface {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+.trackpad {
+    flex: 1;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background:
+        radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+        var(--surface);
+    touch-action: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transition: border-color 120ms;
+}
+
+.trackpad.touched {
+    border-color: var(--accent);
+}
+
+.trackpad-hint {
+    margin: 0 18px 16px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+    pointer-events: none;
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+}
+
+.overlay[hidden] {
+    display: none;
+}
+
+.mouse-buttons {
+    display: flex;
+    gap: 8px;
+    height: 56px;
+}
+
+.mouse-button {
+    flex: 1;
+    touch-action: none;
+    border-radius: var(--radius-small);
+}
+
+.mouse-button.held {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.key-bar {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+
+.key-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.key {
+    flex: none;
+    min-width: 44px;
+    height: 42px;
+    padding: 0 10px;
+    font-size: 14px;
+    touch-action: manipulation;
+}
+
+.key.once {
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+
+.key.locked {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.key-panel {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px;
+}
+
+.key-panel h2 {
+    margin: 8px 0 2px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.key-row {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+
+.key-row .key {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.key-row.scroll {
+    justify-content: flex-start;
+    overflow-x: auto;
+}
+
+.key-row.scroll .key {
+    flex: none;
+    min-width: 48px;
+    padding: 0 8px;
+}
+
+.key-row.wrap {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+}
+
+.key-row.wrap .key {
+    flex: none;
+    padding: 0 12px;
+}
+
+.key.wide {
+    flex: 1;
+}
+
+.text-capture {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    font-size: 16px;
+    border: none;
+    padding: 0;
+    resize: none;
+}

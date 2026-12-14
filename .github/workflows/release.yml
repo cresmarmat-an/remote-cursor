@@ -1,0 +1,243 @@
+# Builds the Windows installer and the Android APK.
+# A pushed tag such as v0.1.0 publishes them as a GitHub Release; running the workflow by hand
+# only builds them and keeps them as workflow artifacts.
+#
+# Signing secrets, all optional and read from the repository's Actions secrets:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#     Without them the APK is signed with a new debug key on every run, so a later release
+#     cannot update it in place.
+#   WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD
+#     A base64 .pfx code-signing certificate. Without it the installer is unsigned.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: 22
+  JAVA_VERSION: 17
+  ANDROID_NDK_VERSION: 27.2.12479018
+  ANDROID_BUILD_TOOLS_VERSION: 35.0.0
+
+jobs:
+  windows:
+    name: Build Windows
+    runs-on: windows-latest
+    env:
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Load the signing certificate
+        id: cert
+        if: env.WINDOWS_CERTIFICATE != ''
+        shell: pwsh
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE_PASSWORD) {
+            Write-Output "::error::WINDOWS_CERTIFICATE is set but WINDOWS_CERTIFICATE_PASSWORD is missing."
+            exit 1
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          try {
+            $imported = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          } finally {
+            Remove-Item $pfx -Force
+          }
+          $cert = $imported | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
+          if (-not $cert) {
+            Write-Output "::error::The certificate has no private key, so it cannot sign."
+            exit 1
+          }
+          "thumbprint=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build the installer
+        env:
+          THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
+        run: |
+          args=(--bundles nsis)
+          if [ -n "$THUMBPRINT" ]; then
+            # A config file, not inline JSON, because npm runs scripts through cmd.exe on Windows.
+            signing_config="${RUNNER_TEMP}/windows-signing.json"
+            printf '{"bundle":{"windows":{"certificateThumbprint":"%s","digestAlgorithm":"sha256","timestampUrl":"http://timestamp.digicert.com"}}}' \
+              "$THUMBPRINT" > "$signing_config"
+            args+=(--config "$signing_config")
+          fi
+          npm run host -- build "${args[@]}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: remote-cursor-windows
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  android:
+    name: Build Android
+    runs-on: ubuntu-22.04
+    env:
+      SECRET_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      SECRET_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      SECRET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      SECRET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install the Android NDK and build tools
+        run: |
+          sdkmanager --install "ndk;${ANDROID_NDK_VERSION}" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}"
+          echo "NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Generate the Android project
+        run: |
+          npm run phone -- android init --ci
+          npm run phone -- icon ../assets/brand/logo.svg
+
+      - name: Build the release APK
+        run: npm run phone -- android build --apk
+
+      # Without a keystore the APK gets a debug key made for this run, so it still installs.
+      - name: Sign the APK
+        run: |
+          set -euo pipefail
+          unsigned=$(find phone/src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -n 1)
+          if [ -z "$unsigned" ]; then
+            echo "::error::The build produced no unsigned release APK."
+            find phone/src-tauri/gen/android/app/build/outputs/apk -name '*.apk'
+            exit 1
+          fi
+          tools="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}"
+          keystore="${RUNNER_TEMP}/signing.keystore"
+          name="Remote-Cursor_${GITHUB_REF_NAME}"
+          if [ -n "$SECRET_KEYSTORE_BASE64" ]; then
+            for secret in SECRET_KEYSTORE_PASSWORD SECRET_KEY_ALIAS SECRET_KEY_PASSWORD; do
+              if [ -z "${!secret}" ]; then
+                echo "::error::ANDROID_KEYSTORE_BASE64 is set but ${secret#SECRET_} is missing."
+                exit 1
+              fi
+            done
+            printf '%s' "$SECRET_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            export STORE_PASS="$SECRET_KEYSTORE_PASSWORD" KEY_PASS="$SECRET_KEY_PASSWORD"
+            alias="$SECRET_KEY_ALIAS"
+            output="dist-android/${name}_android.apk"
+          else
+            echo "::warning::No Android signing key, so the APK is debug-signed."
+            export STORE_PASS=android KEY_PASS=android
+            alias=androiddebugkey
+            keytool -genkeypair -noprompt -keystore "$keystore" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            output="dist-android/${name}_android-debug.apk"
+          fi
+          mkdir -p dist-android
+          "$tools/zipalign" -f -p 4 "$unsigned" "${RUNNER_TEMP}/aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:STORE_PASS \
+            --ks-key-alias "$alias" --key-pass env:KEY_PASS \
+            --out "$output" "${RUNNER_TEMP}/aligned.apk"
+          rm -f "$keystore" "${RUNNER_TEMP}/aligned.apk"
+          "$tools/apksigner" verify "$output"
+          ls -l dist-android
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: remote-cursor-android
+          path: dist-android/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    if: github.ref_type == 'tag'
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Write checksums and release notes
+        run: |
+          set -euo pipefail
+          (cd artifacts && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          version="${GITHUB_REF_NAME#v}"
+          # The section under "## <version>" in CHANGELOG.md, up to the next "## " heading.
+          awk -v version="$version" '
+            /^## / { if (found) exit; found = ($2 == version || $2 == "[" version "]"); next }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::warning::CHANGELOG.md has no section for $version."
+          fi
+          {
+            echo
+            echo "## Downloads"
+            echo
+            echo "- **Windows PC:** the \`.exe\` installer. Allow Remote Cursor on private networks if Windows asks."
+            echo "- **Android phone:** the \`.apk\` file. Allow installs from your browser or file manager when Android asks."
+            echo
+            echo "\`SHA256SUMS\` lists a checksum for every file."
+          } >> release-notes.md
+          cat release-notes.md
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Remote Cursor ${GITHUB_REF_NAME}" \
+            --notes-file release-notes.md
