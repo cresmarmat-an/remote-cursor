@@ -30,11 +30,18 @@ fn parse_hex(hex: &str) -> Option<[u8; DIGEST_LEN]> {
         return None;
     }
     let mut digest = [0u8; DIGEST_LEN];
-    for (byte, pair) in digest.iter_mut().zip(hex.as_bytes().chunks_exact(2)) {
-        let text = std::str::from_utf8(pair).ok()?;
-        *byte = u8::from_str_radix(text, 16).ok()?;
+    let (pairs, _) = hex.as_bytes().as_chunks::<2>();
+    for (byte, [high, low]) in digest.iter_mut().zip(pairs) {
+        *byte = (nibble(*high)? << 4) | nibble(*low)?;
     }
     Some(digest)
+}
+
+// Only plain hex digits count; `from_str_radix` would also take a leading '+'.
+fn nibble(digit: u8) -> Option<u8> {
+    char::from(digit)
+        .to_digit(16)
+        .and_then(|value| u8::try_from(value).ok())
 }
 
 #[cfg(test)]
@@ -57,6 +64,7 @@ mod tests {
     fn rejects_malformed_or_conflicting_lines() {
         assert_eq!(digest_for(&format!("{}  a.apk", &A[..63]), "a.apk"), None);
         assert_eq!(digest_for(&format!("{}zz  a.apk", &A[..62]), "a.apk"), None);
+        assert_eq!(digest_for(&format!("+f{}  a.apk", &A[2..]), "a.apk"), None);
         assert_eq!(
             digest_for(&format!("{A}  a.apk\n{B}  a.apk"), "a.apk"),
             None
