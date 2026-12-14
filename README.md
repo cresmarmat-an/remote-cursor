@@ -9,7 +9,7 @@
   <a href="https://github.com/cresmarmat-an/remote-cursor/actions/workflows/release.yml"><img src="https://github.com/cresmarmat-an/remote-cursor/actions/workflows/release.yml/badge.svg" alt="Release status" /></a>
 </p>
 
-<p align="center">Use your phone as the keyboard and mouse of your PC over Wi-Fi. Scan the QR code on the PC once, and the phone reconnects on its own after that.</p>
+<p align="center">Turn your phone into a wireless keyboard and mouse for your PC.</p>
 
 ## Building from source
 
