@@ -5,9 +5,9 @@
   "version": "0.1.0",
   "identifier": "io.github.cresmarmatan.remotecursor",
   "build": {
-    "beforeDevCommand": "npm run dev:phone",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1440",
-    "beforeBuildCommand": "npm run build:phone",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {

@@ -1,8 +1,10 @@
 {
   "name": "remote-cursor-phone",
   "private": true,
-  "description": "Lets the Android build call the Tauri CLI as `npm run tauri` from this folder. Dependencies live in the root package.json.",
+  "description": "Scripts the Tauri CLI and its Android Gradle build run from this folder. Dependencies live in the root package.json.",
   "scripts": {
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "dev": "npm --prefix .. run dev:phone",
+    "build": "npm --prefix .. run build:phone"
   }
 }
