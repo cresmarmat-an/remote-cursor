@@ -1,6 +1,8 @@
 import { h } from "../../../shared/dom";
+import { parsePairingLink, type PairingLink } from "../../../shared/pairing-link";
 import { api, type FoundHost, type PairedHost } from "../api";
 import type { App, ScreenView } from "../app";
+import { cancelScan, openCameraSettings, scanQrCode } from "../scan";
 import { lastUsedLabel } from "../time";
 import logoUrl from "../../../assets/brand/icon-256.png";
 
@@ -12,6 +14,10 @@ export function hostsScreen(app: App): ScreenView {
     let searchError: string | null = null;
     let notice: string | null = null;
     let confirmingForget: string | null = null;
+    let scanBusy = false;
+    let scanStatus: string | null = null;
+    let scanError: string | null = null;
+    let cameraBlocked = false;
     let disposed = false;
 
     const body = h("div", { className: "stack" });
@@ -116,6 +122,7 @@ export function hostsScreen(app: App): ScreenView {
                               : "No new PCs found.",
                   })
                 : null;
+        sections.push(scanCard());
         sections.push(
             h("section", { className: "card" }, [
                 h("h2", { text: "Pair a PC on this Wi-Fi" }),
@@ -128,6 +135,84 @@ export function hostsScreen(app: App): ScreenView {
             ]),
         );
         body.replaceChildren(...sections);
+    }
+
+    function scanCard(): HTMLElement {
+        return h("section", { className: "card stack" }, [
+            h("p", {
+                className: "muted",
+                text: "Open Remote Cursor on your PC and scan the QR code it shows. That pairs and connects in one step.",
+            }),
+            scanStatus !== null && h("p", { text: scanStatus }),
+            scanError !== null && h("p", { className: "error", text: scanError }),
+            cameraBlocked &&
+                h("button", { text: "Allow the camera in Settings", onClick: openCameraSettings }),
+            h("button", {
+                className: "primary",
+                text: scanBusy ? "Pairing..." : "Scan QR code",
+                attrs: scanBusy ? { disabled: "" } : {},
+                onClick: () => void scanAndPair(),
+            }),
+        ]);
+    }
+
+    async function scanAndPair(): Promise<void> {
+        if (scanBusy) {
+            return;
+        }
+        scanBusy = true;
+        scanError = null;
+        scanStatus = null;
+        cameraBlocked = false;
+        render();
+        try {
+            const result = await scanQrCode();
+            switch (result.kind) {
+                case "scanned": {
+                    const link = parsePairingLink(result.content);
+                    if (link === null) {
+                        scanError = "That QR code is not from Remote Cursor. Scan the one in the Remote Cursor window on your PC.";
+                        return;
+                    }
+                    await pairWithLink(link);
+                    return;
+                }
+                case "noPermission":
+                    cameraBlocked = true;
+                    scanError = "Remote Cursor needs the camera to scan. You can also type the code instead.";
+                    return;
+                case "failed":
+                    scanError = result.message;
+                    return;
+                case "cancelled":
+                    return;
+            }
+        } finally {
+            scanBusy = false;
+            scanStatus = null;
+            render();
+        }
+    }
+
+    /*
+        Tries each address in the QR code in turn. Only an unreachable address moves
+        on to the next one; any other answer came from the PC itself and is final.
+        On success the app opens the control screen, which disposes this one.
+    */
+    async function pairWithLink(link: PairingLink): Promise<void> {
+        scanStatus = `Pairing with ${link.hostName}...`;
+        render();
+        for (const [index, address] of link.addresses.entries()) {
+            const failure = await app.pair(address, link.code);
+            if (failure === null) {
+                return;
+            }
+            const isLast = index === link.addresses.length - 1;
+            if (failure.kind !== "unreachable" || isLast) {
+                scanError = failure.message;
+                return;
+            }
+        }
     }
 
     async function loadPaired(): Promise<void> {
@@ -166,6 +251,7 @@ export function hostsScreen(app: App): ScreenView {
         element,
         dispose: () => {
             disposed = true;
+            cancelScan();
         },
     };
 }

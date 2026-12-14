@@ -575,3 +575,49 @@ input[type="range"],
     padding: 0;
     resize: none;
 }
+
+/* QR scanning: the camera preview sits behind the WebView, so the page turns see-through. */
+html.scanning,
+html.scanning body {
+    background: transparent;
+}
+
+html.scanning #app {
+    visibility: hidden;
+}
+
+.scan-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+/* Positioned, like the button, so both paint above the frame's shadow. */
+.scan-title {
+    position: relative;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(5, 7, 15, 0.72);
+    color: #ffffff;
+    text-align: center;
+}
+
+/* The dimmed surround is one large shadow around the clear square, which costs one layer. */
+.scan-frame {
+    width: min(64vw, 64vh, 280px);
+    aspect-ratio: 1;
+    border: 3px solid var(--accent-top);
+    border-radius: 18px;
+    box-shadow: 0 0 0 100vmax rgba(5, 7, 15, 0.55);
+}
+
+.scan-overlay button {
+    min-width: 140px;
+    position: relative;
+}

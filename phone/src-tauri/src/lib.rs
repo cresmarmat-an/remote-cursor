@@ -58,7 +58,10 @@ impl LinkEvents for ScreenEvents {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let result = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    let result = builder
         .setup(|app| {
             let handle = app.handle().clone();
             let (store, startup_notice) = load_store(&handle)?;

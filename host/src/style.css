@@ -38,12 +38,50 @@ footer {
     text-align: center;
 }
 
+.small {
+    font-size: 12px;
+}
+
+/* The QR code beside the typed code; stacks on narrow windows. */
+.pairing {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 6px 0 10px;
+}
+
+.qr-tile {
+    flex: none;
+    width: 168px;
+    padding: 6px;
+    border-radius: var(--radius-small);
+    background: #ffffff;
+    box-shadow: var(--raised-shadow);
+}
+
+.qr {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.pairing-code {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    border-radius: var(--radius-small);
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+}
+
 .code {
     font-family: var(--mono);
-    font-size: 40px;
+    font-size: 34px;
     font-weight: 600;
     letter-spacing: 0.08em;
-    margin: 4px 0 6px;
+    margin: 0;
     user-select: text;
 }
 

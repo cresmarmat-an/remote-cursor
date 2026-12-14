@@ -1,7 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { h, required } from "../../shared/dom";
+import { buildPairingLink } from "../../shared/pairing-link";
 import { formatPairingCode, manualAddresses, timeAgo } from "./format";
+import { qrCode } from "./qr";
 import type { StateView } from "./state";
 
 const STATE_EVENT = "state";
@@ -69,18 +71,26 @@ function notices(state: StateView): HTMLElement[] {
 
 function pairingCard(state: StateView): HTMLElement {
     const addresses = manualAddresses(state.addresses, state.port);
+    const code = state.pairingCode ?? "";
+    const link = state.pairingLocked ? null : buildPairingLink({ hostName: state.hostName, addresses, code });
     const codeBlock = state.pairingLocked
         ? h("p", {
               className: "notice bad",
               text: "Pairing is paused after too many wrong codes. Make a new code when you are ready.",
           })
-        : h("p", { className: "code", text: formatPairingCode(state.pairingCode ?? "") });
+        : h("div", { className: "pairing" }, [
+              link !== null && h("div", { className: "qr-tile" }, [qrCode(link, "Pairing QR code")]),
+              h("div", { className: "pairing-code" }, [
+                  h("span", { className: "muted small", text: "Or type this code" }),
+                  h("p", { className: "code", text: formatPairingCode(code) }),
+              ]),
+          ]);
     return h("section", { className: "card" }, [
         h("h2", { text: "Pair a phone" }),
         codeBlock,
         h("p", {
             className: "muted",
-            text: "Open Remote Cursor on your phone, pick this PC and type the code. Both need to be on the same Wi-Fi.",
+            text: "Open Remote Cursor on your phone and tap Scan QR code. Both need to be on the same Wi-Fi.",
         }),
         h("div", { className: "row" }, [
             h("button", { text: "New code", onClick: () => void run("renew_code") }),

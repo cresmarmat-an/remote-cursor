@@ -25,6 +25,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 
+# The camera scanner only exists on phones; desktop builds of this crate skip it.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "2.5.3"
+
 [dev-dependencies]
 getrandom.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
