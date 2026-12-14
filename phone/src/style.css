@@ -16,8 +16,34 @@ body {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
     overflow-y: auto;
+}
+
+/* Lists and settings keep a readable width when the phone is sideways or on a tablet. */
+.screen:not(.control) > * {
+    width: 100%;
+    max-width: 680px;
+    margin-inline: auto;
+    flex: none;
+}
+
+.screen:not(.control) > .settings-grid {
+    max-width: 980px;
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    align-items: start;
+}
+
+@media (orientation: landscape) and (min-width: 720px) {
+    .settings-grid {
+        grid-template-columns: 1fr 1fr;
+    }
 }
 
 .bar {
@@ -268,7 +294,8 @@ input[type="range"],
 
 .keyboard {
     flex: 0 0 auto;
-    height: 56%;
+    /* Short phones keep room for the trackpad; tall ones don't grow keys past thumb size. */
+    height: clamp(150px, 56%, 440px);
     display: flex;
     gap: calc(var(--key-gap) * 4);
     padding: 6px;
@@ -404,12 +431,12 @@ input[type="range"],
 .mouse-buttons {
     display: flex;
     gap: 6px;
-    height: 44px;
+    height: 52px;
     flex: none;
 }
 
 .screen.control.landscape .mouse-buttons {
-    height: 34px;
+    height: 40px;
 }
 
 .mouse-button {
@@ -576,29 +603,36 @@ input[type="range"],
     resize: none;
 }
 
-/* QR scanning: the camera preview sits behind the WebView, so the page turns see-through. */
-html.scanning,
-html.scanning body {
-    background: transparent;
-}
-
-html.scanning #app {
-    visibility: hidden;
-}
-
+/* QR scanning: the camera fills the screen and the frame marks the area that is read. */
 .scan-overlay {
     position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: #000000;
+}
+
+.scan-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.scan-layer {
+    position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 22px;
+    gap: 18px;
     padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
 }
 
-/* Positioned, like the button, so both paint above the frame's shadow. */
-.scan-title {
+/* Positioned, like the button, so they paint above the frame's shadow. */
+.scan-title,
+.scan-hint {
     position: relative;
     margin: 0;
     padding: 8px 14px;
@@ -606,18 +640,60 @@ html.scanning #app {
     background: rgba(5, 7, 15, 0.72);
     color: #ffffff;
     text-align: center;
+    max-width: 34em;
 }
 
-/* The dimmed surround is one large shadow around the clear square, which costs one layer. */
+.scan-hint:empty {
+    visibility: hidden;
+}
+
+/* The video is cropped to cover the screen, so the frame stays inside the shorter side. */
 .scan-frame {
-    width: min(64vw, 64vh, 280px);
+    width: min(62vw, 62vh, 300px);
     aspect-ratio: 1;
     border: 3px solid var(--accent-top);
     border-radius: 18px;
-    box-shadow: 0 0 0 100vmax rgba(5, 7, 15, 0.55);
+    box-shadow: 0 0 0 100vmax rgba(5, 7, 15, 0.5);
 }
 
 .scan-overlay button {
-    min-width: 140px;
     position: relative;
+    min-width: 140px;
+}
+
+.update-card {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface));
+}
+
+.update-card .row {
+    flex-wrap: wrap;
+}
+
+.icon .icon-fill {
+    fill: currentColor;
+    stroke: none;
+}
+
+.mouse-button .icon {
+    width: 24px;
+    height: 24px;
+}
+
+.segments {
+    display: flex;
+    gap: 6px;
+}
+
+.segment {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 14px;
+}
+
+.segment[aria-pressed="true"] {
+    background: linear-gradient(180deg, var(--accent-top), var(--accent));
+    border-color: var(--accent);
+    color: var(--accent-text);
 }

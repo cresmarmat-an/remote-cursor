@@ -11,6 +11,7 @@ mod server;
 mod sink;
 mod state;
 mod system;
+mod updates;
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -36,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(
             |app, _arguments, _folder| show_main_window(app),
         ))
+        .manage(updates::UpdateState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let shared = Arc::new(start_state(&handle));
@@ -62,6 +64,10 @@ pub fn run() {
             commands::remove_device,
             commands::disconnect_phone,
             commands::open_network_settings,
+            updates::app_version,
+            updates::check_update,
+            updates::install_update,
+            updates::open_release_page,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

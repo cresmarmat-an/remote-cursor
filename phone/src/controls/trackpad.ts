@@ -1,5 +1,6 @@
 import { h } from "../../../shared/dom";
 import { GestureRecognizer, type GestureAction } from "../gestures";
+import { icon } from "../icons";
 import { Carry, pointerGain, wheelUnits } from "../motion";
 import { button, pointerMove, scroll, type InputEvent } from "../protocol";
 import type { Settings } from "../settings";
@@ -10,18 +11,21 @@ export interface Trackpad {
     reset(): void;
 }
 
+function trackpadHint(settings: Settings): string {
+    const tap = settings.tapToClick ? " Tap to click, or tap then hold to drag." : "";
+    const fingers = settings.multiTouch ? " Two fingers scroll." : "";
+    return `Move with one finger.${tap}${fingers}`;
+}
+
 // The touch surface. Gestures become pointer, scroll and click input for the PC.
 export function createTrackpad(settings: Settings, send: (...events: InputEvent[]) => void): Trackpad {
     const current = settings;
-    const recognizer = new GestureRecognizer(settings.tapToClick);
+    const recognizer = new GestureRecognizer({ tapToClick: settings.tapToClick, multiTouch: settings.multiTouch });
     const pointerCarry = new Carry();
     const scrollCarry = new Carry();
 
     const element = h("div", { className: "trackpad", attrs: { role: "application", "aria-label": "Trackpad" } }, [
-        h("p", {
-            className: "trackpad-hint",
-            text: "Move with one finger. Tap to click. Two fingers scroll, or tap to right-click. Tap then hold to drag.",
-        }),
+        h("p", { className: "trackpad-hint", text: trackpadHint(settings) }),
     ]);
 
     function perform(actions: readonly GestureAction[]): void {
@@ -91,8 +95,11 @@ export function createTrackpad(settings: Settings, send: (...events: InputEvent[
 
 // Left and right buttons that stay pressed while held, for drags and precise clicks.
 export function createMouseButtons(send: (...events: InputEvent[]) => void): HTMLElement {
-    const make = (label: string, which: "Left" | "Right"): HTMLElement => {
-        const element = h("button", { className: "mouse-button", text: label });
+    const make = (which: "Left" | "Right"): HTMLElement => {
+        const label = which === "Left" ? "Left click" : "Right click";
+        const element = h("button", { className: "mouse-button", attrs: { "aria-label": label, title: label } }, [
+            icon(which === "Left" ? "mouseLeft" : "mouseRight"),
+        ]);
         let held = false;
         const release = (): void => {
             if (held) {
@@ -112,5 +119,5 @@ export function createMouseButtons(send: (...events: InputEvent[]) => void): HTM
         element.addEventListener("contextmenu", (event) => event.preventDefault());
         return element;
     };
-    return h("div", { className: "mouse-buttons" }, [make("Left", "Left"), make("Right", "Right")]);
+    return h("div", { className: "mouse-buttons" }, [make("Left"), make("Right")]);
 }

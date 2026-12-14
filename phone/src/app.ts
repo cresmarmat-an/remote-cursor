@@ -6,7 +6,8 @@
 import { api, asFailure, type LinkFailure, type LinkStateEvent, type PairedHost } from "./api";
 import { retryDelay } from "./reconnect";
 import { InputSender } from "./sender";
-import { defaultSettings, parseSettings, phoneNameFromUserAgent, type Settings } from "./settings";
+import { defaultSettings, parseSettings, phoneNameFromUserAgent, type Orientation, type Settings } from "./settings";
+import { afterCheck, afterInstallStart, errorMessage, pendingUpdate, type UpdateStatus } from "./updates";
 
 const SETTINGS_KEY = "remote-cursor.settings";
 
@@ -40,6 +41,9 @@ export class App {
     link: LinkView = { phase: "idle", hostId: null, hostName: null, failure: null };
     roundTripMs: number | null = null;
     elevatedWindow = false;
+    updateStatus: UpdateStatus = { kind: "unknown" };
+    // Set when the saved settings could not be written, so the screen can say so once.
+    settingsWarning: string | null = null;
     readonly sender: InputSender;
 
     private readonly stack: Screen[] = [{ kind: "hosts" }];
@@ -77,7 +81,9 @@ export class App {
         });
         window.addEventListener("popstate", () => this.back());
         document.addEventListener("visibilitychange", () => this.onVisibilityChange());
+        this.applyOrientation(this.settings.orientation);
         this.render();
+        void this.checkForUpdate();
     }
 
     get screen(): Screen {
@@ -105,8 +111,66 @@ export class App {
     }
 
     saveSettings(settings: Settings): void {
+        const orientationChanged = settings.orientation !== this.settings.orientation;
         this.settings = settings;
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        try {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            this.settingsWarning = null;
+        } catch {
+            // The change still applies until the app closes.
+            this.settingsWarning = "The phone is out of space, so settings won't be kept after the app closes.";
+        }
+        if (orientationChanged) {
+            this.applyOrientation(settings.orientation);
+        }
+    }
+
+    // Asks GitHub for a newer release. Quiet on failure at startup; the Settings screen shows it.
+    async checkForUpdate(): Promise<void> {
+        if (this.updateStatus.kind === "checking" || this.updateStatus.kind === "downloading") {
+            return;
+        }
+        this.setUpdateStatus({ kind: "checking" });
+        try {
+            this.setUpdateStatus(afterCheck(await api.checkUpdate()));
+        } catch (error: unknown) {
+            this.setUpdateStatus({ kind: "checkFailed", message: errorMessage(error, "The update check failed.") });
+        }
+    }
+
+    // Downloads the update, checks it, and opens Android's installer.
+    async installUpdate(): Promise<void> {
+        const update = pendingUpdate(this.updateStatus);
+        if (update === null || this.updateStatus.kind === "downloading") {
+            return;
+        }
+        this.setUpdateStatus({ kind: "downloading", update });
+        try {
+            this.setUpdateStatus(afterInstallStart(update, await api.installUpdate()));
+        } catch (error: unknown) {
+            this.setUpdateStatus({
+                kind: "installFailed",
+                update,
+                message: errorMessage(error, "The update could not be downloaded."),
+            });
+        }
+    }
+
+    dismissUpdate(): void {
+        const update = pendingUpdate(this.updateStatus);
+        if (update !== null && this.updateStatus.kind !== "downloading") {
+            this.setUpdateStatus({ kind: "dismissed", update });
+        }
+    }
+
+    private setUpdateStatus(status: UpdateStatus): void {
+        this.updateStatus = status;
+        this.view?.update?.();
+    }
+
+    private applyOrientation(orientation: Orientation): void {
+        // Only the Android build can lock the screen; elsewhere this is a no-op.
+        api.setOrientation(orientation).catch(() => undefined);
     }
 
     async connectTo(host: PairedHost): Promise<void> {
@@ -267,6 +331,10 @@ export class App {
 
     // Coming back to the app after the connection dropped in the background reconnects.
     private onVisibilityChange(): void {
+        if (document.visibilityState === "visible" && this.updateStatus.kind === "needsPermission") {
+            // Back from Android's "install unknown apps" page: try the installer again.
+            void this.installUpdate();
+        }
         if (document.visibilityState !== "visible" || this.screen.kind !== "control") {
             return;
         }

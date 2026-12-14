@@ -5,6 +5,10 @@
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+const MOUSE_BODY = "M8 3h8a4 4 0 0 1 4 4v8a8 8 0 0 1-16 0V7a4 4 0 0 1 4-4Z";
+const MOUSE_SPLIT = "M4 10.5h16M12 3v7.5";
+
+// Outlines, drawn with the stroke.
 const PATHS = {
     settings: [
         "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
@@ -16,15 +20,29 @@ const PATHS = {
     up: ["M7 14l5-5 5 5"],
     down: ["M7 10l5 5 5-5"],
     mouse: ["M8 4h8a3 3 0 0 1 3 3v8a7 7 0 0 1-14 0V7a3 3 0 0 1 3-3Z", "M12 4v6"],
+    mouseLeft: [MOUSE_BODY, MOUSE_SPLIT],
+    mouseRight: [MOUSE_BODY, MOUSE_SPLIT],
 } as const;
 
 export type IconName = keyof typeof PATHS;
+
+// Solid areas drawn under the outlines, such as the pressed button of a mouse.
+const FILLS: Partial<Record<IconName, readonly string[]>> = {
+    mouseLeft: ["M12 3H8a4 4 0 0 0-4 4v3.5h8Z"],
+    mouseRight: ["M12 3h4a4 4 0 0 1 4 4v3.5h-8Z"],
+};
 
 export function icon(name: IconName): SVGSVGElement {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
     svg.classList.add("icon");
+    for (const d of FILLS[name] ?? []) {
+        const fill = document.createElementNS(SVG_NS, "path");
+        fill.setAttribute("d", d);
+        fill.classList.add("icon-fill");
+        svg.append(fill);
+    }
     for (const d of PATHS[name]) {
         const path = document.createElementNS(SVG_NS, "path");
         path.setAttribute("d", d);

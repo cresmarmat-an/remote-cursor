@@ -6,7 +6,7 @@ use tauri::State;
 use crate::state::{Shared, StateView};
 
 // Errors go to the window as plain sentences.
-type CommandResult<T> = Result<T, String>;
+pub type CommandResult<T> = Result<T, String>;
 
 const NOT_RUNNING: &str = "Remote Cursor did not start, so this is not available.";
 

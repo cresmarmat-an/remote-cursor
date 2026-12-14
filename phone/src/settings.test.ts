@@ -17,7 +17,9 @@ describe("parseSettings", () => {
             scrollSpeed: 99,
             naturalScrolling: false,
             tapToClick: "yes",
+            multiTouch: false,
             showKeypads: false,
+            orientation: "portrait",
         });
         expect(parseSettings(saved, defaults)).toEqual({
             phoneName: "My phone",
@@ -25,8 +27,22 @@ describe("parseSettings", () => {
             scrollSpeed: 1,
             naturalScrolling: false,
             tapToClick: true,
+            multiTouch: false,
             showKeypads: false,
+            orientation: "portrait",
         });
+    });
+
+    it("turns multi-touch on and lets the screen turn by default", () => {
+        expect(defaults.multiTouch).toBe(true);
+        expect(defaults.orientation).toBe("auto");
+    });
+
+    it("refuses unknown orientations", () => {
+        for (const orientation of ["sideways", "", null, 1, "Landscape"]) {
+            expect(parseSettings(JSON.stringify({ orientation }), defaults).orientation).toBe("auto");
+        }
+        expect(parseSettings(JSON.stringify({ orientation: "landscape" }), defaults).orientation).toBe("landscape");
     });
 
     it("refuses an empty name", () => {

@@ -5,6 +5,8 @@
     - One finger moves the pointer. A quick tap clicks.
     - Two fingers scroll. A quick two-finger tap right-clicks; three fingers middle-click.
     - Tap, then touch again and move, drags with the left button held.
+    - With multi-touch off, only the first finger counts, so a resting second finger
+      neither scrolls nor right-clicks.
 */
 
 import type { MouseButton } from "./protocol";
@@ -35,6 +37,11 @@ type Mode = "undecided" | "pointer" | "scroll" | "none";
 
 const TAP_BUTTONS: readonly MouseButton[] = ["Left", "Right", "Middle"];
 
+export interface GestureOptions {
+    tapToClick: boolean;
+    multiTouch: boolean;
+}
+
 export class GestureRecognizer {
     private readonly touches = new Map<number, TouchPoint>();
     private mode: Mode = "undecided";
@@ -45,15 +52,19 @@ export class GestureRecognizer {
     private dragging = false;
     private lastTapEnd = Number.NEGATIVE_INFINITY;
 
-    constructor(private readonly tapToClick: boolean) {}
+    constructor(private readonly options: GestureOptions) {}
 
     down(id: number, x: number, y: number, time: number): GestureAction[] {
+        if (!this.options.multiTouch && this.touches.size > 0) {
+            // Ignored for good: its moves and lift find no touch and do nothing.
+            return [];
+        }
         if (this.touches.size === 0) {
             this.mode = "undecided";
             this.mostFingers = 0;
             this.startTime = time;
             this.moved = false;
-            this.dragArmed = this.tapToClick && time - this.lastTapEnd <= DOUBLE_TAP_TIME;
+            this.dragArmed = this.options.tapToClick && time - this.lastTapEnd <= DOUBLE_TAP_TIME;
         }
         this.touches.set(id, { startX: x, startY: y, x, y, time });
         this.mostFingers = Math.max(this.mostFingers, this.touches.size);
@@ -96,7 +107,7 @@ export class GestureRecognizer {
         if (this.dragging) {
             actions.push({ kind: "release", button: "Left" });
             this.dragging = false;
-        } else if (this.tapToClick && !this.moved && time - this.startTime <= TAP_TIME) {
+        } else if (this.options.tapToClick && !this.moved && time - this.startTime <= TAP_TIME) {
             const tapButton = TAP_BUTTONS[this.mostFingers - 1];
             if (tapButton !== undefined) {
                 actions.push({ kind: "click", button: tapButton });

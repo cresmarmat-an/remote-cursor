@@ -19,6 +19,7 @@ tauri-build.workspace = true
 rc-protocol.workspace = true
 rc-link.workspace = true
 rc-store.workspace = true
+rc-update.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true

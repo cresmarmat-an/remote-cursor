@@ -1,6 +1,13 @@
 import { h } from "../../../shared/dom";
 import type { App, ScreenView } from "../app";
-import { cleanName, POINTER_SPEED_RANGE, SCROLL_SPEED_RANGE, type Settings } from "../settings";
+import { cleanName, ORIENTATIONS, POINTER_SPEED_RANGE, SCROLL_SPEED_RANGE, type Orientation, type Settings } from "../settings";
+import type { UpdateStatus } from "../updates";
+
+const ORIENTATION_LABELS: Record<Orientation, string> = {
+    auto: "Turn with phone",
+    landscape: "Sideways",
+    portrait: "Upright",
+};
 
 type Range = { min: number; max: number; step: number };
 
@@ -56,43 +63,126 @@ export function settingsScreen(app: App): ScreenView {
         ]);
     }
 
+    // One choice of several, drawn as a row of buttons where the chosen one stays pressed.
+    function choice<T extends string>(label: string, options: readonly T[], labels: Record<T, string>, value: T, apply: (value: T) => void): HTMLElement {
+        const buttons = options.map((option) =>
+            h("button", {
+                className: "segment",
+                text: labels[option],
+                attrs: { type: "button", "aria-pressed": String(option === value) },
+                onClick: () => {
+                    for (const [index, other] of buttons.entries()) {
+                        other.setAttribute("aria-pressed", String(options[index] === option));
+                    }
+                    apply(option);
+                    save();
+                },
+            }),
+        );
+        return h("div", { className: "field" }, [
+            h("span", { text: label }),
+            h("div", { className: "segments", attrs: { role: "group", "aria-label": label } }, buttons),
+        ]);
+    }
+
+    const updateLine = h("p", { className: "muted small", attrs: { role: "status" } });
+    const checkButton = h("button", { text: "Check for updates", onClick: () => void app.checkForUpdate() });
+    const updateButton = h("button", { className: "primary", text: "Update", onClick: () => void app.installUpdate() });
+    const warning = h("p", { className: "notice", attrs: { hidden: "" } });
+
+    function update(): void {
+        const status = app.updateStatus;
+        updateLine.textContent = updateText(status);
+        checkButton.disabled = status.kind === "checking" || status.kind === "downloading";
+        updateButton.hidden = !(status.kind === "available" || status.kind === "dismissed" || status.kind === "installFailed");
+        warning.hidden = app.settingsWarning === null;
+        warning.textContent = app.settingsWarning ?? "";
+    }
+
     const element = h("div", { className: "screen" }, [
         h("header", { className: "bar" }, [
             h("button", { className: "icon-button", text: "Back", onClick: () => app.goBack() }),
             h("h1", { className: "grow", text: "Settings" }),
         ]),
-        h("section", { className: "card stack" }, [
-            h("h2", { text: "Trackpad" }),
-            slider("Pointer speed", POINTER_SPEED_RANGE, draft.pointerSpeed, (value) => {
-                draft = { ...draft, pointerSpeed: value };
-            }),
-            slider("Scroll speed", SCROLL_SPEED_RANGE, draft.scrollSpeed, (value) => {
-                draft = { ...draft, scrollSpeed: value };
-            }),
-            toggle("Natural scrolling", "Content follows your fingers, like on the phone.", draft.naturalScrolling, (value) => {
-                draft = { ...draft, naturalScrolling: value };
-            }),
-            toggle("Tap to click", "Tap the trackpad to click, or turn off and use the buttons.", draft.tapToClick, (value) => {
-                draft = { ...draft, tapToClick: value };
-            }),
+        warning,
+        h("div", { className: "settings-grid" }, [
+            h("section", { className: "card stack" }, [
+                h("h2", { text: "Screen" }),
+                choice("Screen orientation", ORIENTATIONS, ORIENTATION_LABELS, draft.orientation, (value) => {
+                    draft = { ...draft, orientation: value };
+                }),
+            ]),
+            h("section", { className: "card stack" }, [
+                h("h2", { text: "Trackpad" }),
+                slider("Pointer speed", POINTER_SPEED_RANGE, draft.pointerSpeed, (value) => {
+                    draft = { ...draft, pointerSpeed: value };
+                }),
+                slider("Scroll speed", SCROLL_SPEED_RANGE, draft.scrollSpeed, (value) => {
+                    draft = { ...draft, scrollSpeed: value };
+                }),
+                toggle("Natural scrolling", "Content follows your fingers, like on the phone.", draft.naturalScrolling, (value) => {
+                    draft = { ...draft, naturalScrolling: value };
+                }),
+                toggle("Tap to click", "Tap the trackpad to click, or turn off and use the buttons.", draft.tapToClick, (value) => {
+                    draft = { ...draft, tapToClick: value };
+                }),
+                toggle(
+                    "Multi-touch gestures",
+                    "Two fingers scroll or right-click. Turn off so only one finger counts.",
+                    draft.multiTouch,
+                    (value) => {
+                        draft = { ...draft, multiTouch: value };
+                    },
+                ),
+            ]),
+            h("section", { className: "card stack" }, [
+                h("h2", { text: "Keyboard" }),
+                toggle(
+                    "Navigation keys and number pad",
+                    "Shown beside the main keys when the phone is sideways. Hide them for bigger keys.",
+                    draft.showKeypads,
+                    (value) => {
+                        draft = { ...draft, showKeypads: value };
+                    },
+                ),
+            ]),
+            h("section", { className: "card stack" }, [
+                h("h2", { text: "This phone" }),
+                h("label", { className: "field" }, [h("span", { text: "Name shown on the PC" }), nameInput]),
+                h("p", { className: "muted small", text: "A new name shows on the PC the next time you connect." }),
+            ]),
+            h("section", { className: "card stack" }, [
+                h("h2", { text: "Updates" }),
+                h("p", { text: `Remote Cursor ${__APP_VERSION__}` }),
+                updateLine,
+                h("div", { className: "row" }, [updateButton, checkButton]),
+            ]),
         ]),
-        h("section", { className: "card stack" }, [
-            h("h2", { text: "Keyboard" }),
-            toggle(
-                "Navigation keys and number pad",
-                "Shown beside the main keys when the phone is sideways. Hide them for bigger keys.",
-                draft.showKeypads,
-                (value) => {
-                    draft = { ...draft, showKeypads: value };
-                },
-            ),
-        ]),
-        h("section", { className: "card stack" }, [
-            h("h2", { text: "This phone" }),
-            h("label", { className: "field" }, [h("span", { text: "Name shown on the PC" }), nameInput]),
-            h("p", { className: "muted small", text: "A new name shows on the PC the next time you connect." }),
-        ]),
-        h("p", { className: "muted small center", text: `Remote Cursor ${__APP_VERSION__}` }),
     ]);
-    return { element };
+    update();
+    return { element, update };
+}
+
+function updateText(status: UpdateStatus): string {
+    switch (status.kind) {
+        case "unknown":
+            return "The app checks for a new version when it opens.";
+        case "checking":
+            return "Checking for a new version...";
+        case "upToDate":
+            return "This is the newest version.";
+        case "checkFailed":
+            return `The check didn't work: ${status.message}`;
+        case "available":
+        case "dismissed":
+            return `Version ${status.update.version} is out.`;
+        case "downloading":
+            return `Downloading version ${status.update.version}...`;
+        case "needsPermission":
+            return "Allow Remote Cursor to install apps on the page that opened, then come back.";
+        case "installerOpen":
+            return `Confirm version ${status.update.version} in Android's installer.`;
+        case "installFailed":
+            return `Version ${status.update.version} didn't install: ${status.message}`;
+    }
 }

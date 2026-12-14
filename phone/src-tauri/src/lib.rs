@@ -10,6 +10,7 @@ mod commands;
 mod discovery;
 mod hosts;
 mod link;
+mod updates;
 
 use std::sync::{Arc, Mutex};
 
@@ -20,6 +21,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::commands::AppState;
 use crate::hosts::{HostStore, LoadOutcome};
 use crate::link::{Link, LinkEvents, LinkStateEvent};
+use crate::updates::UpdateState;
 
 const HOSTS_FILE: &str = "paired-pcs.json";
 const LINK_EVENT: &str = "link";
@@ -58,10 +60,9 @@ impl LinkEvents for ScreenEvents {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
-    let result = builder
+    let result = tauri::Builder::default()
+        .plugin(tauri_plugin_rc_android::init())
+        .manage(UpdateState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let (store, startup_notice) = load_store(&handle)?;
@@ -82,6 +83,10 @@ pub fn run() {
             commands::disconnect,
             commands::forget_host,
             commands::send_input,
+            updates::app_version,
+            updates::check_update,
+            updates::install_update,
+            updates::set_orientation,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

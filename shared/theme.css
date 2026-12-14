@@ -202,3 +202,18 @@ input:focus {
     background: var(--good);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent);
 }
+
+/* An update notice: news, not a warning, so it takes the accent color. */
+.notice.update {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.notice .row {
+    flex-wrap: wrap;
+}
+
+/* The hidden attribute always wins over a display set by a class. */
+[hidden] {
+    display: none !important;
+}

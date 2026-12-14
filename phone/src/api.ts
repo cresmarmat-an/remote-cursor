@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { InputEvent } from "./protocol";
+import type { Orientation } from "./settings";
 
 export interface FoundHost {
     hostId: string;
@@ -66,6 +67,13 @@ export function asFailure(error: unknown): LinkFailure {
     return { kind: "other", message: typeof error === "string" ? error : "Something went wrong. Please try again." };
 }
 
+export type InstallStart = "started" | "needsPermission" | "unsupported";
+
+export interface AvailableUpdate {
+    version: string;
+    releasePage: string;
+}
+
 export const api = {
     startupNotice: (): Promise<string | null> => invoke("startup_notice"),
     pairedHosts: (): Promise<PairedHost[]> => invoke("paired_hosts"),
@@ -76,6 +84,9 @@ export const api = {
     disconnect: (): Promise<void> => invoke("disconnect"),
     forgetHost: (hostId: string): Promise<void> => invoke("forget_host", { hostId }),
     sendInput: (events: InputEvent[]): Promise<void> => invoke("send_input", { events }),
+    setOrientation: (mode: Orientation): Promise<void> => invoke("set_orientation", { mode }),
+    checkUpdate: (): Promise<AvailableUpdate | null> => invoke("check_update"),
+    installUpdate: (): Promise<InstallStart> => invoke("install_update"),
     onLinkState: (handler: (event: LinkStateEvent) => void): Promise<UnlistenFn> =>
         listen<LinkStateEvent>("link", (event) => handler(event.payload)),
     onRoundTrip: (handler: (millis: number) => void): Promise<UnlistenFn> =>

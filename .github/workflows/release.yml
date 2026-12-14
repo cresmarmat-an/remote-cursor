@@ -92,10 +92,23 @@ jobs:
           fi
           npm run host -- build "${args[@]}"
 
+      - name: Name the installer
+        run: |
+          # GitHub turns spaces in asset names into dots, which would no longer match SHA256SUMS.
+          shopt -s nullglob
+          installers=(target/release/bundle/nsis/*_x64-setup.exe)
+          if [ "${#installers[@]}" -ne 1 ]; then
+            echo "::error::Expected one installer, found ${#installers[@]}."
+            exit 1
+          fi
+          mkdir -p dist-windows
+          cp "${installers[0]}" "dist-windows/Remote-Cursor_${GITHUB_REF_NAME}_x64-setup.exe"
+          ls -l dist-windows
+
       - uses: actions/upload-artifact@v7
         with:
           name: remote-cursor-windows
-          path: target/release/bundle/nsis/*.exe
+          path: dist-windows/*.exe
           if-no-files-found: error
 
   android:

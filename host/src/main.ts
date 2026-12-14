@@ -5,6 +5,7 @@ import { buildPairingLink } from "../../shared/pairing-link";
 import { formatPairingCode, manualAddresses, timeAgo } from "./format";
 import { qrCode } from "./qr";
 import type { StateView } from "./state";
+import { UpdateNotice } from "./updates";
 
 const STATE_EVENT = "state";
 const CLOCK_REFRESH_MS = 30_000;
@@ -17,6 +18,7 @@ let current: StateView | null = null;
 // A phone whose Remove button was pressed once and now asks to be pressed again.
 let confirmingRemoval: string | null = null;
 let actionError: string | null = null;
+const updateNotice = new UpdateNotice(() => render());
 
 function nowSeconds(): number {
     return Date.now() / 1000;
@@ -204,7 +206,9 @@ function render(): void {
     if (confirmingRemoval !== null && !state.devices.some((device) => device.id === confirmingRemoval)) {
         confirmingRemoval = null;
     }
+    const update = updateNotice.view();
     app.replaceChildren(
+        ...(update === null ? [] : [update]),
         ...notices(state),
         connectedCard(state),
         pairingCard(state),
@@ -223,6 +227,7 @@ async function start(): Promise<void> {
     current = await invoke<StateView>("get_state");
     render();
     window.setInterval(render, CLOCK_REFRESH_MS);
+    updateNotice.start();
 }
 
 start().catch((error: unknown) => {

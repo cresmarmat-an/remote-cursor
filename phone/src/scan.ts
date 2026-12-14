@@ -1,86 +1,156 @@
-import {
-    Format,
-    cancel,
-    checkPermissions,
-    openAppSettings,
-    requestPermissions,
-    scan,
-} from "@tauri-apps/plugin-barcode-scanner";
 import { h } from "../../shared/dom";
+import type { PairingLink } from "../../shared/pairing-link";
+import { cameraFailure, readFrame, sampleArea, type ScanFailure } from "./qr-reader";
 
-// The plugin rejects with this text when a scan is cancelled.
-const CANCELLED = "cancelled";
-// Set on <html> while the camera shows through the transparent page.
-const SCANNING_CLASS = "scanning";
+// How often a frame is decoded. Faster gains little and warms the phone.
+const DECODE_INTERVAL_MS = 120;
+const CAMERA_LOST = "The camera stopped. Try again, or type the code instead.";
+const OTHER_CODE_HINT = "That QR code is not from Remote Cursor. Point at the code in the Remote Cursor window on your PC.";
 
-export type ScanResult =
-    | { kind: "scanned"; content: string }
-    | { kind: "cancelled" }
-    | { kind: "noPermission" }
-    | { kind: "failed"; message: string };
+export type ScanResult = { kind: "scanned"; link: PairingLink } | { kind: "cancelled" } | ScanFailure;
 
-let overlay: HTMLElement | null = null;
-// Set by Cancel, so the rejection that follows reads as a cancel whatever its text.
-let cancelledByUser = false;
+interface ActiveScan {
+    finish: (result: ScanResult) => void;
+}
+
+let active: ActiveScan | null = null;
 
 /*
-    Opens the camera behind the page and waits for a QR code. The page turns
-    transparent and shows only a frame and a Cancel button, so the person always
-    has a way out. Asks for camera access first when the phone has not granted it.
+    Opens the back camera inside the app and reads frames until a Remote Cursor
+    pairing code shows up or the person cancels. Everything runs in the page, so a
+    camera problem turns into a message instead of closing the app. The camera is
+    always released before the promise settles.
 */
-export async function scanQrCode(): Promise<ScanResult> {
-    try {
-        if (!(await cameraAllowed())) {
-            return { kind: "noPermission" };
-        }
-        cancelledByUser = false;
-        showOverlay();
-        const scanned = await scan({ formats: [Format.QRCode], windowed: true });
-        return { kind: "scanned", content: scanned.content };
-    } catch (error: unknown) {
-        if (cancelledByUser || error === CANCELLED) {
-            return { kind: "cancelled" };
-        }
-        return { kind: "failed", message: "The camera could not start. Add the PC by address instead." };
-    } finally {
-        hideOverlay();
-    }
+export function scanPairingCode(): Promise<ScanResult> {
+    cancelScan();
+    return new Promise<ScanResult>((resolve) => {
+        const view = scanView();
+        let stream: MediaStream | null = null;
+        let timer: number | null = null;
+        let settled = false;
+
+        const finish = (result: ScanResult): void => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            active = null;
+            if (timer !== null) {
+                window.clearTimeout(timer);
+            }
+            for (const track of stream?.getTracks() ?? []) {
+                track.stop();
+            }
+            document.removeEventListener("visibilitychange", onHidden);
+            view.root.remove();
+            resolve(result);
+        };
+        const onHidden = (): void => {
+            if (document.visibilityState === "hidden") {
+                finish({ kind: "cancelled" });
+            }
+        };
+
+        active = { finish };
+        view.cancel.addEventListener("click", () => finish({ kind: "cancelled" }));
+        document.addEventListener("visibilitychange", onHidden);
+        document.body.append(view.root);
+
+        const decodeNext = (): void => {
+            timer = null;
+            if (settled) {
+                return;
+            }
+            let reading: ReturnType<typeof decodeFrame>;
+            try {
+                reading = decodeFrame(view.video, view.canvas);
+            } catch {
+                finish({ kind: "failed", message: CAMERA_LOST });
+                return;
+            }
+            if (reading?.kind === "pairing") {
+                finish({ kind: "scanned", link: reading.link });
+                return;
+            }
+            view.hint.textContent = reading?.kind === "other" ? OTHER_CODE_HINT : "";
+            timer = window.setTimeout(decodeNext, DECODE_INTERVAL_MS);
+        };
+
+        void openCamera()
+            .then(async (opened) => {
+                if (settled) {
+                    // Cancelled while the camera was starting: release it straight away.
+                    for (const track of opened.getTracks()) {
+                        track.stop();
+                    }
+                    return;
+                }
+                stream = opened;
+                // Another app can take the camera mid-scan; stop then instead of reading blank frames.
+                for (const track of opened.getVideoTracks()) {
+                    track.addEventListener("ended", () => finish({ kind: "failed", message: CAMERA_LOST }));
+                }
+                view.video.srcObject = opened;
+                await view.video.play();
+                decodeNext();
+            })
+            .catch((error: unknown) => finish(cameraFailure(error)));
+    });
 }
 
-// Stops a scan that is still open; a no-op otherwise.
+// Closes a scan that is still open; a no-op otherwise.
 export function cancelScan(): void {
-    if (overlay === null) {
-        return;
+    active?.finish({ kind: "cancelled" });
+}
+
+async function openCamera(): Promise<MediaStream> {
+    if (!window.isSecureContext || navigator.mediaDevices === undefined) {
+        throw Object.assign(new Error("No camera access in this page."), { name: "NotFoundError" });
     }
-    cancelledByUser = true;
-    hideOverlay();
-    void cancel().catch(() => undefined);
+    return navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
 }
 
-export function openCameraSettings(): void {
-    void openAppSettings().catch(() => undefined);
-}
-
-async function cameraAllowed(): Promise<boolean> {
-    if ((await checkPermissions()) === "granted") {
-        return true;
+function decodeFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): ReturnType<typeof readFrame> | null {
+    const area = sampleArea(video.videoWidth, video.videoHeight);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (area === null || context === null) {
+        return null;
     }
-    return (await requestPermissions()) === "granted";
+    if (canvas.width !== area.side) {
+        canvas.width = area.side;
+        canvas.height = area.side;
+    }
+    context.drawImage(video, area.sourceX, area.sourceY, area.sourceSide, area.sourceSide, 0, 0, area.side, area.side);
+    const image = context.getImageData(0, 0, area.side, area.side);
+    return readFrame(image.data, area.side, area.side);
 }
 
-function showOverlay(): void {
-    hideOverlay();
-    overlay = h("div", { className: "scan-overlay" }, [
-        h("p", { className: "scan-title", text: "Point the camera at the QR code on your PC" }),
-        h("div", { className: "scan-frame", attrs: { "aria-hidden": "true" } }),
-        h("button", { text: "Cancel", onClick: cancelScan }),
+interface ScanView {
+    root: HTMLElement;
+    video: HTMLVideoElement;
+    canvas: HTMLCanvasElement;
+    hint: HTMLElement;
+    cancel: HTMLButtonElement;
+}
+
+function scanView(): ScanView {
+    const video = h("video", { className: "scan-video", attrs: { playsinline: "", muted: "", autoplay: "" } });
+    video.muted = true;
+    const canvas = h("canvas", { attrs: { hidden: "" } });
+    const hint = h("p", { className: "scan-hint", attrs: { role: "status" } });
+    const cancel = h("button", { text: "Cancel" });
+    const root = h("div", { className: "scan-overlay", attrs: { role: "dialog", "aria-label": "Scan QR code" } }, [
+        video,
+        canvas,
+        h("div", { className: "scan-layer" }, [
+            h("p", { className: "scan-title", text: "Point the camera at the QR code on your PC" }),
+            h("div", { className: "scan-frame", attrs: { "aria-hidden": "true" } }),
+            hint,
+            cancel,
+        ]),
     ]);
-    document.documentElement.classList.add(SCANNING_CLASS);
-    document.body.append(overlay);
-}
-
-function hideOverlay(): void {
-    document.documentElement.classList.remove(SCANNING_CLASS);
-    overlay?.remove();
-    overlay = null;
+    return { root, video, canvas, hint, cancel };
 }

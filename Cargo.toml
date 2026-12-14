@@ -5,12 +5,14 @@ members = [
     "crates/rc-link",
     "crates/rc-windows",
     "crates/rc-store",
+    "crates/rc-update",
+    "crates/tauri-plugin-rc-android",
     "host/src-tauri",
     "phone/src-tauri",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/cresmarmat-an/remote-cursor"
@@ -20,6 +22,8 @@ rust-version = "1.88"
 rc-protocol = { path = "crates/rc-protocol" }
 rc-link = { path = "crates/rc-link" }
 rc-store = { path = "crates/rc-store" }
+rc-update = { path = "crates/rc-update" }
+tauri-plugin-rc-android = { path = "crates/tauri-plugin-rc-android" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }

@@ -1,9 +1,10 @@
 import { h } from "../../../shared/dom";
-import { parsePairingLink, type PairingLink } from "../../../shared/pairing-link";
+import type { PairingLink } from "../../../shared/pairing-link";
 import { api, type FoundHost, type PairedHost } from "../api";
 import type { App, ScreenView } from "../app";
-import { cancelScan, openCameraSettings, scanQrCode } from "../scan";
+import { cancelScan, scanPairingCode } from "../scan";
 import { lastUsedLabel } from "../time";
+import { updateCard } from "./update-card";
 import logoUrl from "../../../assets/brand/icon-256.png";
 
 // The start screen: paired PCs, PCs found on this Wi-Fi, and ways to add one.
@@ -17,7 +18,6 @@ export function hostsScreen(app: App): ScreenView {
     let scanBusy = false;
     let scanStatus: string | null = null;
     let scanError: string | null = null;
-    let cameraBlocked = false;
     let disposed = false;
 
     const body = h("div", { className: "stack" });
@@ -98,6 +98,10 @@ export function hostsScreen(app: App): ScreenView {
         }
         const newHosts = found.filter((host) => !paired.some((known) => known.hostId === host.hostId));
         const sections: HTMLElement[] = [];
+        const update = updateCard(app);
+        if (update !== null) {
+            sections.push(update);
+        }
         if (notice !== null) {
             sections.push(h("p", { className: "notice", text: notice }));
         }
@@ -145,8 +149,6 @@ export function hostsScreen(app: App): ScreenView {
             }),
             scanStatus !== null && h("p", { text: scanStatus }),
             scanError !== null && h("p", { className: "error", text: scanError }),
-            cameraBlocked &&
-                h("button", { text: "Allow the camera in Settings", onClick: openCameraSettings }),
             h("button", {
                 className: "primary",
                 text: scanBusy ? "Pairing..." : "Scan QR code",
@@ -163,23 +165,16 @@ export function hostsScreen(app: App): ScreenView {
         scanBusy = true;
         scanError = null;
         scanStatus = null;
-        cameraBlocked = false;
         render();
         try {
-            const result = await scanQrCode();
+            const result = await scanPairingCode();
             switch (result.kind) {
-                case "scanned": {
-                    const link = parsePairingLink(result.content);
-                    if (link === null) {
-                        scanError = "That QR code is not from Remote Cursor. Scan the one in the Remote Cursor window on your PC.";
-                        return;
-                    }
-                    await pairWithLink(link);
+                case "scanned":
+                    await pairWithLink(result.link);
                     return;
-                }
                 case "noPermission":
-                    cameraBlocked = true;
-                    scanError = "Remote Cursor needs the camera to scan. You can also type the code instead.";
+                    scanError =
+                        "Remote Cursor needs the camera to scan. Allow it in your phone's Settings under Apps, or type the code instead.";
                     return;
                 case "failed":
                     scanError = result.message;
@@ -249,6 +244,7 @@ export function hostsScreen(app: App): ScreenView {
 
     return {
         element,
+        update: render,
         dispose: () => {
             disposed = true;
             cancelScan();

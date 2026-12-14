@@ -1,0 +1,23 @@
+[package]
+name = "rc-update"
+description = "Finds, downloads and checks Remote Cursor updates published on GitHub Releases."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2 = "0.10.9"
+# ring instead of aws-lc-rs, because ring already cross-builds for Android here (snow uses it).
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+
+[dev-dependencies]
+getrandom.workspace = true
+
+[lints]
+workspace = true

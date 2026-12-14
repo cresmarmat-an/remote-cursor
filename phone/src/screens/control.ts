@@ -109,7 +109,9 @@ export function controlScreen(app: App): ScreenView {
     const pointerDeck = h("div", { className: "pointer-deck" }, [createScrollStrip(app.settings, send), padColumn]);
     const portraitSurface = h("div", { className: "surface" });
     const portraitBar = keys.bar([portraitKeyboardButton, moreKeysButton]);
+    // Only worth saying when the screen is free to turn.
     const portraitHint = h("p", { className: "muted small center", text: "Turn your phone sideways for the full keyboard." });
+    portraitHint.hidden = app.settings.orientation !== "auto";
     const deck = h("div", { className: "deck" });
 
     const element = h("div", { className: "screen control" }, [

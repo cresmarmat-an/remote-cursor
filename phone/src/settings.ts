@@ -9,9 +9,16 @@ export interface Settings {
     scrollSpeed: number;
     naturalScrolling: boolean;
     tapToClick: boolean;
+    // Two-finger scroll and two- or three-finger taps. Off means one finger only.
+    multiTouch: boolean;
     // Shows the navigation keys and number pad beside the main keys in landscape.
     showKeypads: boolean;
+    orientation: Orientation;
 }
+
+// How the screen may turn: with the phone, or held sideways or upright.
+export type Orientation = "auto" | "landscape" | "portrait";
+export const ORIENTATIONS: readonly Orientation[] = ["auto", "landscape", "portrait"];
 
 export const POINTER_SPEED_RANGE = { min: 0.5, max: 4, step: 0.1 } as const;
 export const SCROLL_SPEED_RANGE = { min: 0.25, max: 4, step: 0.25 } as const;
@@ -25,7 +32,9 @@ export function defaultSettings(phoneName: string): Settings {
         scrollSpeed: 1,
         naturalScrolling: true,
         tapToClick: true,
+        multiTouch: true,
         showKeypads: true,
+        orientation: "auto",
     };
 }
 
@@ -55,6 +64,10 @@ function numberIn(value: unknown, range: { min: number; max: number }, fallback:
         : fallback;
 }
 
+function orientationOr(value: unknown, fallback: Orientation): Orientation {
+    return ORIENTATIONS.find((orientation) => orientation === value) ?? fallback;
+}
+
 function booleanOr(value: unknown, fallback: boolean): boolean {
     return typeof value === "boolean" ? value : fallback;
 }
@@ -80,7 +93,9 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
         scrollSpeed: numberIn(fields["scrollSpeed"], SCROLL_SPEED_RANGE, defaults.scrollSpeed),
         naturalScrolling: booleanOr(fields["naturalScrolling"], defaults.naturalScrolling),
         tapToClick: booleanOr(fields["tapToClick"], defaults.tapToClick),
+        multiTouch: booleanOr(fields["multiTouch"], defaults.multiTouch),
         showKeypads: booleanOr(fields["showKeypads"], defaults.showKeypads),
+        orientation: orientationOr(fields["orientation"], defaults.orientation),
     };
 }
 
