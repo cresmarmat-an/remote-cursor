@@ -138,7 +138,7 @@ jobs:
       - name: Generate the Android project
         run: |
           npm run phone -- android init --ci
-          npm run phone -- icon ../assets/brand/logo.svg
+          npm run phone -- icon ../assets/brand/icon.png
 
       - name: Build the release APK
         run: npm run phone -- android build --apk

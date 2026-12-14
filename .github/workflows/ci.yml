@@ -146,7 +146,7 @@ jobs:
       - name: Generate the Android project
         run: |
           npm run phone -- android init --ci
-          npm run phone -- icon ../assets/brand/logo.svg
+          npm run phone -- icon ../assets/brand/icon.png
 
       # A debug APK, signed with the standard debug key, so it installs on a test phone as is.
       - name: Build the APK

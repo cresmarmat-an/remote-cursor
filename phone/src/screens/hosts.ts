@@ -2,7 +2,7 @@ import { h } from "../../../shared/dom";
 import { api, type FoundHost, type PairedHost } from "../api";
 import type { App, ScreenView } from "../app";
 import { lastUsedLabel } from "../time";
-import logoUrl from "../../../assets/brand/logo.svg";
+import logoUrl from "../../../assets/brand/icon-256.png";
 
 // The start screen: paired PCs, PCs found on this Wi-Fi, and ways to add one.
 export function hostsScreen(app: App): ScreenView {
