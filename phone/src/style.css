@@ -20,12 +20,6 @@ body {
     overflow-y: auto;
 }
 
-.screen.control {
-    overflow: hidden;
-    gap: 8px;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-}
-
 .bar {
     display: flex;
     align-items: center;
@@ -154,59 +148,109 @@ body {
     accent-color: var(--accent);
 }
 
-input[type="range"] {
+input[type="range"],
+.toggle input {
     padding: 0;
     accent-color: var(--accent);
     background: none;
     border: none;
+    box-shadow: none;
 }
 
 /* Control screen */
 
-.surface-wrap {
-    position: relative;
-    flex: 1;
-    min-height: 120px;
-    display: flex;
+.screen.control {
+    overflow: hidden;
+    --key-gap: 3px;
+    --cap-radius: 7px;
+    gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+        max(10px, env(safe-area-inset-left));
 }
 
-.surface {
-    flex: 1;
-    display: flex;
-    min-height: 0;
+.control-top {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
 }
 
-.trackpad {
-    flex: 1;
-    border-radius: var(--radius);
-    border: 1px solid var(--border);
-    background:
-        radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
-        var(--surface);
-    touch-action: none;
+.top-side {
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    transition: border-color 120ms;
+    gap: 6px;
 }
 
-.trackpad.touched {
+.top-side.end {
+    justify-content: flex-end;
+}
+
+.tool-button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    padding: 0;
+}
+
+.tool-button.locked {
+    color: var(--accent-strong);
     border-color: var(--accent);
 }
 
-.trackpad-hint {
-    margin: 0 18px 16px;
-    font-size: 12px;
-    color: var(--text-muted);
-    text-align: center;
-    pointer-events: none;
+.icon {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.status-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--good) 45%, var(--border));
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    max-width: 60vw;
+    overflow: hidden;
+}
+
+.status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.deck-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.deck {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
 .overlay {
     position: absolute;
     inset: 0;
     border-radius: var(--radius);
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -220,30 +264,233 @@ input[type="range"] {
     display: none;
 }
 
-.mouse-buttons {
+/* The keyboard sits on a raised tray; each cap is raised again above it. */
+
+.keyboard {
+    flex: 0 0 auto;
+    height: 56%;
+    display: flex;
+    gap: calc(var(--key-gap) * 4);
+    padding: 6px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface-top), var(--surface));
+    box-shadow: var(--panel-shadow);
+}
+
+.key-block {
+    display: grid;
+    min-width: 0;
+}
+
+.main-keys {
+    flex: 15;
+}
+
+.nav-keys {
+    flex: 3;
+}
+
+.number-pad {
+    flex: 4;
+}
+
+.keyboard.compact .nav-keys,
+.keyboard.compact .number-pad {
+    display: none;
+}
+
+.cap {
+    position: relative;
+    margin: calc(var(--key-gap) / 2);
+    padding: 0 2px;
+    min-width: 0;
+    border-radius: var(--cap-radius);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(9px, 1.5vw, 13px);
+    line-height: 1.1;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.cap-shifted {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.cap.modifier.once,
+.key.once {
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+
+.cap.modifier.locked,
+.key.locked {
+    background: linear-gradient(180deg, var(--accent-top), var(--accent));
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.cap.media {
+    color: var(--accent-strong);
+}
+
+/* Trackpad, scroll strip and mouse buttons. */
+
+.pointer-deck {
+    flex: 1;
+    min-height: 0;
     display: flex;
     gap: 8px;
-    height: 56px;
+}
+
+.screen.control.landscape .pointer-deck {
+    justify-content: center;
+}
+
+.pad-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.screen.control.landscape .pad-column {
+    flex: 0 1 46%;
+}
+
+.surface {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+.trackpad {
+    flex: 1;
+    min-height: 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background:
+        radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+        var(--well);
+    box-shadow: var(--well-shadow);
+    touch-action: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transition: border-color 120ms;
+}
+
+.trackpad.touched {
+    border-color: var(--accent);
+}
+
+.trackpad-hint {
+    margin: 0 18px 14px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+    pointer-events: none;
+}
+
+.screen.control.landscape .trackpad-hint {
+    display: none;
+}
+
+.mouse-buttons {
+    display: flex;
+    gap: 6px;
+    height: 44px;
+    flex: none;
+}
+
+.screen.control.landscape .mouse-buttons {
+    height: 34px;
 }
 
 .mouse-button {
     flex: 1;
     touch-action: none;
-    border-radius: var(--radius-small);
 }
 
 .mouse-button.held {
-    background: var(--accent);
+    background: linear-gradient(180deg, var(--accent-top), var(--accent));
     border-color: var(--accent);
     color: var(--accent-text);
+    transform: translateY(2px);
+    box-shadow: var(--pressed-shadow);
 }
 
+.scroll-strip {
+    flex: none;
+    width: 38px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.strip-middle {
+    height: 30px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+}
+
+.strip-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-small);
+    border: 1px solid var(--border);
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+    overflow: hidden;
+}
+
+.strip-arrow {
+    flex: none;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+}
+
+.strip-track {
+    flex: 1;
+    min-height: 0;
+    touch-action: none;
+    background: repeating-linear-gradient(
+        180deg,
+        transparent 0 7px,
+        color-mix(in srgb, var(--text-muted) 22%, transparent) 7px 8px
+    );
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.strip-track.touched {
+    background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Portrait key bar and its full panel. */
+
 .key-bar {
+    flex: none;
     display: flex;
     gap: 6px;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-bottom: 2px;
+    padding: 2px 2px 6px;
 }
 
 .key-bar::-webkit-scrollbar {
@@ -259,24 +506,16 @@ input[type="range"] {
     touch-action: manipulation;
 }
 
-.key.once {
-    border-color: var(--accent);
-    color: var(--accent-strong);
-}
-
-.key.locked {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-
 .key-panel {
     flex: 1;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 2px;
+    padding: 6px;
+    border-radius: var(--radius);
+    background: var(--well);
+    box-shadow: var(--well-shadow);
 }
 
 .key-panel h2 {

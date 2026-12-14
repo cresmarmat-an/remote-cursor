@@ -17,6 +17,7 @@ describe("parseSettings", () => {
             scrollSpeed: 99,
             naturalScrolling: false,
             tapToClick: "yes",
+            showKeypads: false,
         });
         expect(parseSettings(saved, defaults)).toEqual({
             phoneName: "My phone",
@@ -24,6 +25,7 @@ describe("parseSettings", () => {
             scrollSpeed: 1,
             naturalScrolling: false,
             tapToClick: true,
+            showKeypads: false,
         });
     });
 

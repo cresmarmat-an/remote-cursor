@@ -1,5 +1,5 @@
 import { h } from "../../../shared/dom";
-import { StickyModifiers, type ModifierName } from "../modifiers";
+import type { ModifierName, StickyModifiers } from "../modifiers";
 import { ALT, CTRL, key, META, SHIFT, type InputEvent, type Key } from "../protocol";
 
 type Send = (...events: InputEvent[]) => void;
@@ -87,15 +87,17 @@ const SHORTCUTS: readonly Shortcut[] = [
 ];
 
 /*
-    The key bar under the trackpad and the full keyboard panel share one set of sticky
-    modifiers, so Ctrl on the bar followed by C on the panel (or the phone keyboard)
-    sends Ctrl+C.
+    The portrait key bar and its full keyboard panel. They share one set of sticky
+    modifiers with the landscape keyboard, so Ctrl on the bar followed by C on the panel
+    (or the phone keyboard) sends Ctrl+C.
 */
 export class KeyControls {
-    readonly modifiers = new StickyModifiers();
     private readonly modifierButtons: Array<[ModifierName, HTMLButtonElement]> = [];
 
-    constructor(private readonly send: Send) {}
+    constructor(
+        private readonly send: Send,
+        private readonly modifiers: StickyModifiers,
+    ) {}
 
     bar(extra: readonly HTMLElement[]): HTMLElement {
         return h("div", { className: "key-bar" }, [
@@ -131,15 +133,20 @@ export class KeyControls {
     }
 
     // Takes the held modifiers for one key press and updates the buttons.
-    takeModifiers(): number {
+    private takeModifiers(): number {
         const bits = this.modifiers.consume();
         this.refresh();
         return bits;
     }
 
-    clear(): void {
-        this.modifiers.clear();
-        this.refresh();
+    // Brings the modifier buttons up to date, such as after a change in the other layout.
+    refresh(): void {
+        for (const [name, element] of this.modifierButtons) {
+            const mode = this.modifiers.mode(name);
+            element.classList.toggle("once", mode === "once");
+            element.classList.toggle("locked", mode === "locked");
+            element.setAttribute("aria-pressed", mode === "off" ? "false" : "true");
+        }
     }
 
     private keyButton(spec: KeySpec): HTMLElement {
@@ -161,14 +168,5 @@ export class KeyControls {
         });
         this.modifierButtons.push([name, element]);
         return element;
-    }
-
-    private refresh(): void {
-        for (const [name, element] of this.modifierButtons) {
-            const mode = this.modifiers.mode(name);
-            element.classList.toggle("once", mode === "once");
-            element.classList.toggle("locked", mode === "locked");
-            element.setAttribute("aria-pressed", mode === "off" ? "false" : "true");
-        }
     }
 }

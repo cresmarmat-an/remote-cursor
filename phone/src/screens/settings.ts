@@ -77,6 +77,17 @@ export function settingsScreen(app: App): ScreenView {
             }),
         ]),
         h("section", { className: "card stack" }, [
+            h("h2", { text: "Keyboard" }),
+            toggle(
+                "Navigation keys and number pad",
+                "Shown beside the main keys when the phone is sideways. Hide them for bigger keys.",
+                draft.showKeypads,
+                (value) => {
+                    draft = { ...draft, showKeypads: value };
+                },
+            ),
+        ]),
+        h("section", { className: "card stack" }, [
             h("h2", { text: "This phone" }),
             h("label", { className: "field" }, [h("span", { text: "Name shown on the PC" }), nameInput]),
             h("p", { className: "muted small", text: "A new name shows on the PC the next time you connect." }),

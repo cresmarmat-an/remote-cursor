@@ -9,6 +9,8 @@ export interface Settings {
     scrollSpeed: number;
     naturalScrolling: boolean;
     tapToClick: boolean;
+    // Shows the navigation keys and number pad beside the main keys in landscape.
+    showKeypads: boolean;
 }
 
 export const POINTER_SPEED_RANGE = { min: 0.5, max: 4, step: 0.1 } as const;
@@ -23,6 +25,7 @@ export function defaultSettings(phoneName: string): Settings {
         scrollSpeed: 1,
         naturalScrolling: true,
         tapToClick: true,
+        showKeypads: true,
     };
 }
 
@@ -77,6 +80,7 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
         scrollSpeed: numberIn(fields["scrollSpeed"], SCROLL_SPEED_RANGE, defaults.scrollSpeed),
         naturalScrolling: booleanOr(fields["naturalScrolling"], defaults.naturalScrolling),
         tapToClick: booleanOr(fields["tapToClick"], defaults.tapToClick),
+        showKeypads: booleanOr(fields["showKeypads"], defaults.showKeypads),
     };
 }
 

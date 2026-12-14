@@ -23,3 +23,23 @@ describe("StickyModifiers", () => {
         expect(modifiers.bits()).toBe(0);
     });
 });
+
+describe("Fn and release", () => {
+    it("tracks Fn without adding a bit for the PC", () => {
+        const modifiers = new StickyModifiers();
+        modifiers.tap("fn");
+        modifiers.tap("ctrl");
+        expect(modifiers.mode("fn")).toBe("once");
+        expect(modifiers.consume()).toBe(CTRL);
+        expect(modifiers.mode("fn")).toBe("off");
+    });
+
+    it("releases one modifier and keeps the others", () => {
+        const modifiers = new StickyModifiers();
+        modifiers.tap("meta");
+        modifiers.tap("shift");
+        modifiers.release("meta");
+        expect(modifiers.mode("meta")).toBe("off");
+        expect(modifiers.bits()).toBe(SHIFT);
+    });
+});

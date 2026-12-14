@@ -47,6 +47,17 @@ pub enum Key {
     MediaPrevious,
     Function(u8),
     Char(char),
+    ScrollLock,
+    Pause,
+    NumLock,
+    // A digit key on the numeric keypad, 0 to 9.
+    NumpadDigit(u8),
+    NumpadAdd,
+    NumpadSubtract,
+    NumpadMultiply,
+    NumpadDivide,
+    NumpadDecimal,
+    NumpadEnter,
 }
 
 impl Key {
@@ -56,6 +67,7 @@ impl Key {
         match self {
             Key::Function(number) => (1..=Self::MAX_FUNCTION_KEY).contains(&number),
             Key::Char(character) => !character.is_control(),
+            Key::NumpadDigit(digit) => digit <= 9,
             _ => true,
         }
     }
@@ -234,6 +246,9 @@ mod tests {
         assert!(!valid(Key::Function(Key::MAX_FUNCTION_KEY + 1)));
         assert!(valid(Key::Char('c')));
         assert!(!valid(Key::Char('\u{1b}')));
+        assert!(valid(Key::NumpadDigit(0)));
+        assert!(valid(Key::NumpadDigit(9)));
+        assert!(!valid(Key::NumpadDigit(10)));
         let bad_modifiers = InputEvent::Key {
             key: Key::Enter,
             modifiers: Modifiers(0xff),

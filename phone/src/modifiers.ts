@@ -1,11 +1,12 @@
 /*
     Sticky modifier keys for the key bar and the full keyboard. Tapping a modifier once
     holds it for the next key only; tapping it again locks it until tapped a third time.
+    Fn works the same way but never reaches the PC: it turns the function row into media keys.
 */
 
 import { ALT, CTRL, META, SHIFT } from "./protocol";
 
-export type ModifierName = "ctrl" | "alt" | "shift" | "meta";
+export type ModifierName = "ctrl" | "alt" | "shift" | "meta" | "fn";
 export type ModifierMode = "off" | "once" | "locked";
 
 export const MODIFIER_BITS: Readonly<Record<ModifierName, number>> = {
@@ -13,6 +14,7 @@ export const MODIFIER_BITS: Readonly<Record<ModifierName, number>> = {
     alt: ALT,
     shift: SHIFT,
     meta: META,
+    fn: 0,
 };
 
 const NEXT_MODE: Readonly<Record<ModifierMode, ModifierMode>> = {
@@ -54,6 +56,11 @@ export class StickyModifiers {
             }
         }
         return bits;
+    }
+
+    // Lets go of one modifier, whatever its mode.
+    release(name: ModifierName): void {
+        this.modes.delete(name);
     }
 
     clear(): void {

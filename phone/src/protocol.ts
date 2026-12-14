@@ -30,9 +30,18 @@ export type NamedKey =
     | "VolumeMute"
     | "MediaPlayPause"
     | "MediaNext"
-    | "MediaPrevious";
+    | "MediaPrevious"
+    | "ScrollLock"
+    | "Pause"
+    | "NumLock"
+    | "NumpadAdd"
+    | "NumpadSubtract"
+    | "NumpadMultiply"
+    | "NumpadDivide"
+    | "NumpadDecimal"
+    | "NumpadEnter";
 
-export type Key = NamedKey | { Function: number } | { Char: string };
+export type Key = NamedKey | { Function: number } | { Char: string } | { NumpadDigit: number };
 
 // Bit flags, as in `Modifiers` on the Rust side.
 export const CTRL = 1;

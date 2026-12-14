@@ -1,38 +1,60 @@
 /*
-    Shared look for the PC and phone apps. Colors, spacing and radii are variables so the
-    design can be restyled in one place. Dark is the default; light follows the system.
+    Shared look for the PC and phone apps. Colors, depth, spacing and radii are variables,
+    so the design can be restyled in one place. Dark is the default; light follows the system.
+    Depth comes from gradients and box shadows only (no blur filters), which stay cheap to
+    draw while the trackpad is in use.
 */
 :root {
-    --bg: #0f1220;
-    --surface: #181c2e;
-    --surface-raised: #212640;
-    --border: #2c3252;
-    --text: #eef0fa;
-    --text-muted: #9aa1c2;
-    --accent: #6c7cff;
-    --accent-strong: #8b97ff;
+    --bg: #0a0e1c;
+    --bg-glow: #17203d;
+    --surface: #141a2e;
+    --surface-top: #1b2340;
+    --surface-raised: #232c4d;
+    --surface-raised-top: #2d3860;
+    --well: #0c1122;
+    --border: #2a3456;
+    --highlight: rgba(255, 255, 255, 0.09);
+    --shadow-edge: #05070f;
+    --shadow-soft: rgba(0, 0, 0, 0.45);
+    --text: #eef2fc;
+    --text-muted: #93a0c4;
+    --accent: #3d9bf0;
+    --accent-top: #63b5ff;
+    --accent-strong: #7cc4ff;
     --accent-text: #ffffff;
-    --good: #3ecf8e;
+    --good: #35d0a5;
     --warn: #f5b84b;
     --bad: #ff6b6b;
-    --radius: 14px;
-    --radius-small: 9px;
+    --radius: 16px;
+    --radius-small: 10px;
     --gap: 14px;
     --font: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+    --raised-shadow: inset 0 1px 0 var(--highlight), 0 2px 0 var(--shadow-edge), 0 4px 10px var(--shadow-soft);
+    --pressed-shadow: inset 0 2px 4px var(--shadow-soft), 0 0 0 var(--shadow-edge);
+    --panel-shadow: inset 0 1px 0 var(--highlight), 0 10px 28px var(--shadow-soft);
+    --well-shadow: inset 0 2px 8px var(--shadow-soft), inset 0 -1px 0 var(--highlight);
     color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
     :root {
-        --bg: #f3f4fb;
-        --surface: #ffffff;
-        --surface-raised: #eceefa;
-        --border: #d9dcef;
-        --text: #171a2c;
-        --text-muted: #5d6385;
-        --accent: #4f5ef0;
-        --accent-strong: #3a48d6;
+        --bg: #e8edf7;
+        --bg-glow: #f8faff;
+        --surface: #f4f7fd;
+        --surface-top: #ffffff;
+        --surface-raised: #e9eef8;
+        --surface-raised-top: #ffffff;
+        --well: #dde4f1;
+        --border: #c9d3e8;
+        --highlight: rgba(255, 255, 255, 0.95);
+        --shadow-edge: #b5c1d9;
+        --shadow-soft: rgba(40, 60, 110, 0.18);
+        --text: #141a2e;
+        --text-muted: #56607f;
+        --accent: #2f86e0;
+        --accent-top: #55a8f5;
+        --accent-strong: #1f6fc4;
         color-scheme: light;
     }
 }
@@ -45,7 +67,7 @@ html,
 body {
     margin: 0;
     height: 100%;
-    background: var(--bg);
+    background: radial-gradient(120% 80% at 50% 0%, var(--bg-glow), var(--bg) 70%) fixed;
     color: var(--text);
     font-family: var(--font);
     font-size: 15px;
@@ -53,34 +75,46 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* Raised buttons sink when pressed. `.down` is set by code for keys held on a touch screen. */
 button {
     font: inherit;
     color: inherit;
     border: 1px solid var(--border);
-    background: var(--surface-raised);
+    background: linear-gradient(180deg, var(--surface-raised-top), var(--surface-raised));
     border-radius: var(--radius-small);
+    box-shadow: var(--raised-shadow);
     padding: 9px 14px;
     cursor: pointer;
     touch-action: manipulation;
+    transition:
+        transform 60ms ease-out,
+        box-shadow 60ms ease-out;
 }
 
 button:hover {
     border-color: var(--accent);
 }
 
+button:active,
+button.down {
+    transform: translateY(2px);
+    box-shadow: var(--pressed-shadow);
+}
+
 button:disabled {
     opacity: 0.5;
     cursor: default;
+    transform: none;
 }
 
 button.primary {
-    background: var(--accent);
+    background: linear-gradient(180deg, var(--accent-top), var(--accent));
     border-color: var(--accent);
     color: var(--accent-text);
 }
 
 button.primary:hover {
-    background: var(--accent-strong);
+    border-color: var(--accent-strong);
 }
 
 button.danger {
@@ -90,9 +124,10 @@ button.danger {
 input {
     font: inherit;
     color: inherit;
-    background: var(--surface-raised);
+    background: var(--well);
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
+    box-shadow: var(--well-shadow);
     padding: 10px 12px;
     width: 100%;
 }
@@ -103,9 +138,10 @@ input:focus {
 }
 
 .card {
-    background: var(--surface);
+    background: linear-gradient(180deg, var(--surface-top), var(--surface));
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    box-shadow: var(--panel-shadow);
     padding: 16px;
 }
 
@@ -127,6 +163,7 @@ input:focus {
     padding: 12px 14px;
     border: 1px solid var(--warn);
     background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+    box-shadow: var(--panel-shadow);
 }
 
 .notice.bad {
@@ -163,4 +200,5 @@ input:focus {
 
 .dot.on {
     background: var(--good);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent);
 }

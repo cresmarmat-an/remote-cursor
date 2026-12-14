@@ -35,6 +35,7 @@ const VK_RETURN: u16 = 0x0D;
 const VK_SHIFT: u16 = 0x10;
 const VK_CONTROL: u16 = 0x11;
 const VK_MENU: u16 = 0x12;
+const VK_PAUSE: u16 = 0x13;
 const VK_CAPITAL: u16 = 0x14;
 const VK_ESCAPE: u16 = 0x1B;
 const VK_SPACE: u16 = 0x20;
@@ -51,7 +52,15 @@ const VK_INSERT: u16 = 0x2D;
 const VK_DELETE: u16 = 0x2E;
 const VK_LWIN: u16 = 0x5B;
 const VK_APPS: u16 = 0x5D;
+const VK_NUMPAD0: u16 = 0x60;
+const VK_MULTIPLY: u16 = 0x6A;
+const VK_ADD: u16 = 0x6B;
+const VK_SUBTRACT: u16 = 0x6D;
+const VK_DECIMAL: u16 = 0x6E;
+const VK_DIVIDE: u16 = 0x6F;
 const VK_F1: u16 = 0x70;
+const VK_NUMLOCK: u16 = 0x90;
+const VK_SCROLL: u16 = 0x91;
 const VK_VOLUME_MUTE: u16 = 0xAD;
 const VK_VOLUME_DOWN: u16 = 0xAE;
 const VK_VOLUME_UP: u16 = 0xAF;
@@ -89,6 +98,18 @@ pub fn key_target(key: Key) -> KeyTarget {
         // The protocol limits function keys to 1..=24, which is VK_F1..=VK_F24.
         Key::Function(number) => plain(VK_F1 + u16::from(number.clamp(1, 24)) - 1),
         Key::Char(character) => KeyTarget::Character(character),
+        Key::ScrollLock => plain(VK_SCROLL),
+        Key::Pause => plain(VK_PAUSE),
+        Key::NumLock => extended(VK_NUMLOCK),
+        // The protocol limits digits to 0..=9, which is VK_NUMPAD0..=VK_NUMPAD9.
+        Key::NumpadDigit(digit) => plain(VK_NUMPAD0 + u16::from(digit.min(9))),
+        Key::NumpadAdd => plain(VK_ADD),
+        Key::NumpadSubtract => plain(VK_SUBTRACT),
+        Key::NumpadMultiply => plain(VK_MULTIPLY),
+        Key::NumpadDivide => extended(VK_DIVIDE),
+        Key::NumpadDecimal => plain(VK_DECIMAL),
+        // The keypad's Enter is the extended form of the main Enter key.
+        Key::NumpadEnter => extended(VK_RETURN),
     }
 }
 
@@ -151,6 +172,17 @@ mod tests {
             ));
         }
         assert_eq!(key_target(Key::Enter), plain(VK_RETURN));
+    }
+
+    #[test]
+    fn keypad_keys_map_to_their_own_codes() {
+        assert_eq!(key_target(Key::NumpadDigit(0)), plain(0x60));
+        assert_eq!(key_target(Key::NumpadDigit(9)), plain(0x69));
+        assert_eq!(key_target(Key::NumpadEnter), extended(VK_RETURN));
+        assert_eq!(key_target(Key::NumpadDivide), extended(0x6F));
+        assert_eq!(key_target(Key::NumLock), extended(0x90));
+        assert_eq!(key_target(Key::ScrollLock), plain(0x91));
+        assert_eq!(key_target(Key::Pause), plain(0x13));
     }
 
     #[test]
