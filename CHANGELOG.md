@@ -8,6 +8,7 @@
 - The PC app opens in a wider window and uses it: pairing on the left, the connected phone, paired phones and activity on the right. The title bar and footer stay put, and a narrow window goes back to one column with the connected phone first.
 - The activity list on the PC no longer jumps back to the top every 30 seconds.
 - Long PC names no longer push the title bar out of shape.
+- Corners are less rounded. Pick Square, Slight, Medium or Round under Corners: in the phone's Settings, and in the Look card of the PC app. Round is the old look.
 - The phone and PC apps work together from 0.1.2 on, so you can update them in any order.
 
 ## 0.1.3

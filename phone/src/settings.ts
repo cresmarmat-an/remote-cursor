@@ -1,5 +1,6 @@
 import { defaultCustomLayout, parsePreset, parseScreenLayout, type LayoutPreset, type ScreenLayout } from "./layout";
 import { booleanOr, fieldsOf, numberIn, oneOf } from "./parse";
+import { CORNERS, DEFAULT_CORNERS, type Corners } from "../../shared/corners";
 
 /*
     The user's trackpad and keyboard settings, saved on the phone. Anything missing or out
@@ -23,6 +24,7 @@ export interface Settings {
     customLayout: ScreenLayout;
     // A short buzz when a key or mouse button goes down.
     vibrate: boolean;
+    corners: Corners;
 }
 
 // What the control screen shows: both, or one of them on the whole screen.
@@ -52,6 +54,7 @@ export function defaultSettings(phoneName: string): Settings {
         layoutPreset: "standard",
         customLayout: defaultCustomLayout(),
         vibrate: true,
+        corners: DEFAULT_CORNERS,
     };
 }
 
@@ -103,6 +106,7 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
         layoutPreset: parsePreset(fields["layoutPreset"], defaults.layoutPreset),
         customLayout: parseScreenLayout(fields["customLayout"]),
         vibrate: booleanOr(fields["vibrate"], defaults.vibrate),
+        corners: oneOf(CORNERS, fields["corners"], defaults.corners),
     };
 }
 

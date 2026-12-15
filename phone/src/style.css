@@ -243,7 +243,7 @@ input[type="range"],
 .screen.control {
     overflow: hidden;
     --key-gap: 3px;
-    --cap-radius: 7px;
+    --cap-radius: calc(7px * var(--corner-scale));
     gap: 6px;
     padding: max(6px, var(--safe-top)) max(10px, var(--safe-right)) max(6px, var(--safe-bottom)) max(10px, var(--safe-left));
 }
@@ -674,7 +674,7 @@ input[type="range"],
     width: min(62vw, 62vh, 300px);
     aspect-ratio: 1;
     border: 3px solid var(--accent-top);
-    border-radius: 18px;
+    border-radius: calc(18px * var(--corner-scale));
     box-shadow: 0 0 0 100vmax rgba(5, 7, 15, 0.5);
 }
 
@@ -700,25 +700,6 @@ input[type="range"],
 .mouse-button .icon {
     width: 24px;
     height: 24px;
-}
-
-.segments {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.segment {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 10px 6px;
-    font-size: 14px;
-}
-
-.segment[aria-pressed="true"] {
-    background: linear-gradient(180deg, var(--accent-top), var(--accent));
-    border-color: var(--accent);
-    color: var(--accent-text);
 }
 
 /* Layout editing: the panels stop taking touches and show their edges; the bar between them resizes. */

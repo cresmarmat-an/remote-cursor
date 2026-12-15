@@ -5,6 +5,7 @@
 
 import { api, asFailure, type LinkFailure, type LinkStateEvent, type PairedHost, type PcLocks } from "./api";
 import { retryDelay } from "./reconnect";
+import { applyCorners } from "../../shared/corners";
 import { InputSender } from "./sender";
 import { defaultSettings, parseSettings, phoneNameFromUserAgent, type Orientation, type Settings } from "./settings";
 import { afterCheck, afterInstallStart, errorMessage, pendingUpdate, type UpdateStatus } from "./updates";
@@ -81,6 +82,7 @@ export class App {
             localStorage.getItem(SETTINGS_KEY),
             defaultSettings(phoneNameFromUserAgent(navigator.userAgent)),
         );
+        applyCorners(this.settings.corners, document.documentElement);
         // Failures show up as link events, which update the screen.
         this.sender = new InputSender(
             (events) => api.sendInput(events),
@@ -149,6 +151,7 @@ export class App {
         if (orientationChanged) {
             this.applyOrientation(settings.orientation);
         }
+        applyCorners(settings.corners, document.documentElement);
     }
 
     // Asks GitHub for a newer release. Quiet on failure at startup; the Settings screen shows it.

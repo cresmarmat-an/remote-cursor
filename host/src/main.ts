@@ -4,6 +4,7 @@ import { h, required } from "../../shared/dom";
 import { buildPairingLink } from "../../shared/pairing-link";
 import { formatPairingCode, manualAddresses, timeAgo } from "./format";
 import { qrCode } from "./qr";
+import { Appearance } from "./appearance";
 import type { StateView } from "./state";
 import { UpdateNotice } from "./updates";
 
@@ -19,6 +20,7 @@ let current: StateView | null = null;
 let confirmingRemoval: string | null = null;
 let actionError: string | null = null;
 const updateNotice = new UpdateNotice(() => render());
+const appearance = new Appearance(document.documentElement);
 
 function nowSeconds(): number {
     return Date.now() / 1000;
@@ -215,7 +217,7 @@ function render(): void {
         ...(update === null ? [] : [update]),
         ...notices(state),
         h("div", { className: "columns" }, [
-            h("div", { className: "column pairing-column" }, [pairingCard(state)]),
+            h("div", { className: "column pairing-column" }, [pairingCard(state), appearance.card()]),
             h("div", { className: "column status-column" }, [
                 connectedCard(state),
                 devicesCard(state),

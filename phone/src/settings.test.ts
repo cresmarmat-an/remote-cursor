@@ -25,6 +25,7 @@ describe("parseSettings", () => {
             layoutPreset: "mirrored",
             customLayout: "broken",
             vibrate: 0,
+            corners: "square",
         });
         expect(parseSettings(saved, defaults)).toEqual({
             phoneName: "My phone",
@@ -39,7 +40,16 @@ describe("parseSettings", () => {
             layoutPreset: "mirrored",
             customLayout: defaultCustomLayout(),
             vibrate: true,
+            corners: "square",
         });
+    });
+
+    it("uses slight corners unless a known choice was saved", () => {
+        expect(defaults.corners).toBe("slight");
+        for (const corners of ["sharp", "", null, 3, "Round"]) {
+            expect(parseSettings(JSON.stringify({ corners }), defaults).corners).toBe("slight");
+        }
+        expect(parseSettings(JSON.stringify({ corners: "round" }), defaults).corners).toBe("round");
     });
 
     it("turns multi-touch on and lets the screen turn by default", () => {

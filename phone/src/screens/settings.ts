@@ -11,6 +11,7 @@ import {
     type Settings,
 } from "../settings";
 import { LAYOUT_PRESETS, type LayoutPreset } from "../layout";
+import { CORNERS, CORNER_LABELS } from "../../../shared/corners";
 import type { UpdateStatus } from "../updates";
 
 const ORIENTATION_LABELS: Record<Orientation, string> = {
@@ -144,6 +145,9 @@ export function settingsScreen(app: App): ScreenView {
                 }),
                 choice("Screen orientation", ORIENTATIONS, ORIENTATION_LABELS, draft.orientation, (value) => {
                     draft = { ...draft, orientation: value };
+                }),
+                choice("Corners", CORNERS, CORNER_LABELS, draft.corners, (value) => {
+                    draft = { ...draft, corners: value };
                 }),
             ]),
             h("section", { className: "card stack" }, [
