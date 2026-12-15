@@ -1,5 +1,5 @@
 import { h } from "../../../shared/dom";
-import { icon } from "../icons";
+import { icon } from "../../../shared/icons";
 import { Carry, wheelUnits } from "../motion";
 import { scroll, type InputEvent } from "../protocol";
 import type { Settings } from "../settings";

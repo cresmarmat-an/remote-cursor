@@ -279,16 +279,6 @@ input[type="range"],
     border-color: var(--accent);
 }
 
-.icon {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 .status-pill {
     display: flex;
     align-items: center;
@@ -690,11 +680,6 @@ input[type="range"],
 
 .update-card .row {
     flex-wrap: wrap;
-}
-
-.icon .icon-fill {
-    fill: currentColor;
-    stroke: none;
 }
 
 .mouse-button .icon {

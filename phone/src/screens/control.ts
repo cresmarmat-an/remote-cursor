@@ -7,7 +7,7 @@ import { createScrollStrip } from "../controls/scroll-strip";
 import { createTextCapture } from "../controls/text-capture";
 import { createMouseButtons, createTrackpad, type ModifierHooks } from "../controls/trackpad";
 import { pressFeedback } from "../haptics";
-import { icon, type IconName } from "../icons";
+import { icon, type IconName } from "../../../shared/icons";
 import { KeyState } from "../key-state";
 import { clampShare, panelLayout, standardPanel, withPanel, type Facing, type PanelLayout } from "../layout";
 import type { InputEvent } from "../protocol";

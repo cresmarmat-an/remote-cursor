@@ -1,7 +1,7 @@
 import { h } from "../../../shared/dom";
 import { GestureRecognizer, type GestureAction } from "../gestures";
 import type { PressFeedback } from "../haptics";
-import { icon, type IconName } from "../icons";
+import { icon, type IconName } from "../../../shared/icons";
 import { Carry, pointerGain, wheelUnits } from "../motion";
 import { button, pointerMove, scroll, type InputEvent, type MouseButton } from "../protocol";
 import type { Settings } from "../settings";

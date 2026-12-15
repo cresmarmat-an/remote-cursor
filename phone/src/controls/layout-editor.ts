@@ -1,5 +1,5 @@
 import { h } from "../../../shared/dom";
-import { icon } from "../icons";
+import { icon } from "../../../shared/icons";
 import {
     BUTTONS_PLACES,
     clampWidth,

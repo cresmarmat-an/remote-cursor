@@ -4,7 +4,8 @@ import { h, required } from "../../shared/dom";
 import { buildPairingLink } from "../../shared/pairing-link";
 import { formatPairingCode, manualAddresses, timeAgo } from "./format";
 import { qrCode } from "./qr";
-import { Appearance } from "./appearance";
+import { icon } from "../../shared/icons";
+import { SettingsPanel } from "./settings-panel";
 import type { StateView } from "./state";
 import { UpdateNotice } from "./updates";
 
@@ -14,13 +15,38 @@ const ACTIVITY_SHOWN = 8;
 
 const app = required("app", HTMLElement);
 const hostNameLabel = required("host-name", HTMLParagraphElement);
+const headerActions = required("header-actions", HTMLDivElement);
 
 let current: StateView | null = null;
 // A phone whose Remove button was pressed once and now asks to be pressed again.
 let confirmingRemoval: string | null = null;
 let actionError: string | null = null;
-const updateNotice = new UpdateNotice(() => render());
-const appearance = new Appearance(document.documentElement);
+const updateNotice = new UpdateNotice(() => {
+    render();
+    settingsPanel.refresh();
+});
+const settingsPanel = new SettingsPanel(document.documentElement, updateNotice);
+document.body.append(settingsPanel.element);
+
+// The connected phone at a glance, beside the Settings button.
+const linkStatus = h("p", { className: "link-status", attrs: { role: "status" } });
+headerActions.append(
+    linkStatus,
+    h("button", { className: "icon-button", attrs: { "aria-haspopup": "dialog" }, onClick: () => settingsPanel.open() }, [
+        icon("settings"),
+        h("span", { text: "Settings" }),
+    ]),
+);
+
+function showLinkStatus(state: StateView | null): void {
+    const phone = state?.connected ?? null;
+    linkStatus.replaceChildren(
+        h("span", { className: phone === null ? "dot" : "dot on" }),
+        h("span", { className: "link-name", text: phone === null ? "No phone connected" : phone.deviceName }),
+    );
+    linkStatus.title = phone === null ? "No phone connected" : `Connected to ${phone.deviceName}`;
+    linkStatus.hidden = state === null || state.fatalError !== null;
+}
 
 function nowSeconds(): number {
     return Date.now() / 1000;
@@ -190,6 +216,7 @@ function activityCard(state: StateView): HTMLElement | null {
 
 function render(): void {
     const state = current;
+    showLinkStatus(state);
     if (state === null) {
         app.replaceChildren(h("p", { className: "muted", text: "Starting..." }));
         return;
@@ -217,7 +244,7 @@ function render(): void {
         ...(update === null ? [] : [update]),
         ...notices(state),
         h("div", { className: "columns" }, [
-            h("div", { className: "column pairing-column" }, [pairingCard(state), appearance.card()]),
+            h("div", { className: "column pairing-column" }, [pairingCard(state)]),
             h("div", { className: "column status-column" }, [
                 connectedCard(state),
                 devicesCard(state),

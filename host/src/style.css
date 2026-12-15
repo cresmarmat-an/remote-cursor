@@ -39,7 +39,137 @@ body {
 }
 
 .logo {
-    border-radius: 9px;
+    border-radius: calc(9px * var(--corner-scale));
+}
+
+/* The connected phone and the Settings button, on the right of the title bar. */
+.header-actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.link-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 6px 12px;
+    max-width: 220px;
+    font-size: 13px;
+    border-radius: var(--radius-small);
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+}
+
+.link-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.icon-button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+}
+
+/* A narrow window keeps only the dot and the gear. */
+@media (max-width: 560px) {
+    .link-name,
+    .icon-button span {
+        display: none;
+    }
+}
+
+/* Settings slide in from the right over a dimmed window. */
+.settings-panel {
+    margin: 0 0 0 auto;
+    width: min(380px, 100vw);
+    height: 100vh;
+    max-height: 100vh;
+    padding: 0;
+    border: none;
+    border-left: 1px solid var(--border);
+    color: var(--text);
+    background: linear-gradient(180deg, var(--surface-top), var(--surface));
+    box-shadow: -12px 0 32px var(--shadow-soft);
+    user-select: none;
+}
+
+.settings-panel[open] {
+    display: flex;
+    flex-direction: column;
+    animation: panel-in 140ms ease-out;
+}
+
+.settings-panel::backdrop {
+    background: rgba(5, 7, 15, 0.55);
+}
+
+@keyframes panel-in {
+    from {
+        transform: translateX(24px);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-panel[open] {
+        animation: none;
+    }
+}
+
+.panel-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+}
+
+.panel-bar h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+}
+
+.panel-section h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.panel-section p {
+    margin: 0;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
 main {

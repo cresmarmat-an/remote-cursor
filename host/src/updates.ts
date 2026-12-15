@@ -16,6 +16,9 @@ interface AvailableUpdate {
 
 type UpdateStatus =
     | { kind: "none" }
+    | { kind: "checking" }
+    | { kind: "upToDate" }
+    | { kind: "checkFailed"; message: string }
     | { kind: "available"; update: AvailableUpdate }
     | { kind: "installing"; update: AvailableUpdate }
     | { kind: "failed"; update: AvailableUpdate; message: string }
@@ -35,9 +38,9 @@ export class UpdateNotice {
         window.setInterval(() => void this.check(), CHECK_EVERY_MS);
     }
 
-    // A failed check stays quiet: the next one runs in a few hours.
+    // A failed timed check stays quiet: the next one runs in a few hours.
     private async check(): Promise<void> {
-        if (this.status.kind === "installing" || this.status.kind === "dismissed") {
+        if (this.status.kind === "installing" || this.status.kind === "dismissed" || this.status.kind === "checking") {
             return;
         }
         try {
@@ -47,6 +50,48 @@ export class UpdateNotice {
             return;
         }
         this.changed();
+    }
+
+    // Asked for from Settings, so the answer shows even when nothing new is out.
+    async checkNow(): Promise<void> {
+        if (this.status.kind === "installing" || this.status.kind === "checking") {
+            return;
+        }
+        this.status = { kind: "checking" };
+        this.changed();
+        try {
+            const found = await invoke<AvailableUpdate | null>("check_update");
+            this.status = found === null ? { kind: "upToDate" } : { kind: "available", update: found };
+        } catch (error: unknown) {
+            this.status = { kind: "checkFailed", message: messageOf(error, "GitHub could not be reached.") };
+        }
+        this.changed();
+    }
+
+    // One line for the Settings panel.
+    summary(): string {
+        const status = this.status;
+        switch (status.kind) {
+            case "none":
+            case "dismissed":
+                return "The app checks for a new version every few hours.";
+            case "checking":
+                return "Checking for a new version...";
+            case "upToDate":
+                return "This is the newest version.";
+            case "checkFailed":
+                return `The check didn't work: ${status.message}`;
+            case "available":
+                return `Version ${status.update.version} is out. Install it from the notice on the main page.`;
+            case "installing":
+                return `Downloading version ${status.update.version}...`;
+            case "failed":
+                return `Version ${status.update.version} didn't install: ${status.message}`;
+        }
+    }
+
+    get busy(): boolean {
+        return this.status.kind === "checking" || this.status.kind === "installing";
     }
 
     private async install(update: AvailableUpdate): Promise<void> {
@@ -70,7 +115,13 @@ export class UpdateNotice {
 
     view(): HTMLElement | null {
         const status = this.status;
-        if (status.kind === "none" || status.kind === "dismissed") {
+        if (
+            status.kind === "none" ||
+            status.kind === "dismissed" ||
+            status.kind === "checking" ||
+            status.kind === "upToDate" ||
+            status.kind === "checkFailed"
+        ) {
             return null;
         }
         const update = status.update;

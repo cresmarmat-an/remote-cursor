@@ -1,5 +1,5 @@
 /*
-    Line icons for the control screen, drawn as SVG paths on a 24 by 24 grid. They use
+    Line icons for both apps, drawn as SVG paths on a 24 by 24 grid. They use
     currentColor, so they follow the button's text color in every theme.
 */
 
@@ -27,6 +27,7 @@ const PATHS = {
     mouseMiddle: [MOUSE_BODY, "M4 10.5h16"],
     layout: ["M3 4h18v16H3z", "M3 11h18", "M9 11v9"],
     swap: ["M7 4v14", "M4 15l3 3 3-3", "M17 20V6", "M14 9l3-3 3 3"],
+    close: ["M6 6l12 12", "M18 6L6 18"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

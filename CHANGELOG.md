@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+
+- The PC app has a Settings button in its title bar. It opens a Settings panel with Corners and a Check for updates button. Close it with the X, Esc, or a click beside it.
+- The title bar shows the connected phone with a green dot, or "No phone connected". On a narrow window it keeps only the dot and the gear.
+- Corners moved from the PC app's main page into Settings. Your choice is kept.
+- Only the PC app changed. It works with the 0.1.2 to 0.1.4 phone apps, but updating both is fine.
+
 ## 0.1.4
 
 - Keys, mouse buttons and other buttons look pressed only while your finger is on them. Nothing stays highlighted after you let go. Caps Lock lights and locked modifier keys still show their state.
