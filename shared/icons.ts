@@ -28,6 +28,9 @@ const PATHS = {
     layout: ["M3 4h18v16H3z", "M3 11h18", "M9 11v9"],
     swap: ["M7 4v14", "M4 15l3 3 3-3", "M17 20V6", "M14 9l3-3 3 3"],
     close: ["M6 6l12 12", "M18 6L6 18"],
+    minimize: ["M5 12h14"],
+    maximize: ["M5 5h14v14H5z"],
+    restore: ["M8 8h11v11H8z", "M5 16V5h11"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

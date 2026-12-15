@@ -6,6 +6,7 @@ import { formatPairingCode, manualAddresses, timeAgo } from "./format";
 import { qrCode } from "./qr";
 import { icon } from "../../shared/icons";
 import { SettingsPanel } from "./settings-panel";
+import { windowControls } from "./window-controls";
 import type { StateView } from "./state";
 import { UpdateNotice } from "./updates";
 
@@ -28,25 +29,18 @@ const updateNotice = new UpdateNotice(() => {
 const settingsPanel = new SettingsPanel(document.documentElement, updateNotice);
 document.body.append(settingsPanel.element);
 
-// The connected phone at a glance, beside the Settings button.
-const linkStatus = h("p", { className: "link-status", attrs: { role: "status" } });
 headerActions.append(
-    linkStatus,
-    h("button", { className: "icon-button", attrs: { "aria-haspopup": "dialog" }, onClick: () => settingsPanel.open() }, [
-        icon("settings"),
-        h("span", { text: "Settings" }),
-    ]),
+    h(
+        "button",
+        {
+            className: "window-button settings-button",
+            attrs: { type: "button", "aria-label": "Settings", title: "Settings", "aria-haspopup": "dialog" },
+            onClick: () => settingsPanel.open(),
+        },
+        [icon("settings")],
+    ),
+    windowControls(),
 );
-
-function showLinkStatus(state: StateView | null): void {
-    const phone = state?.connected ?? null;
-    linkStatus.replaceChildren(
-        h("span", { className: phone === null ? "dot" : "dot on" }),
-        h("span", { className: "link-name", text: phone === null ? "No phone connected" : phone.deviceName }),
-    );
-    linkStatus.title = phone === null ? "No phone connected" : `Connected to ${phone.deviceName}`;
-    linkStatus.hidden = state === null || state.fatalError !== null;
-}
 
 function nowSeconds(): number {
     return Date.now() / 1000;
@@ -216,7 +210,6 @@ function activityCard(state: StateView): HTMLElement | null {
 
 function render(): void {
     const state = current;
-    showLinkStatus(state);
     if (state === null) {
         app.replaceChildren(h("p", { className: "muted", text: "Starting..." }));
         return;

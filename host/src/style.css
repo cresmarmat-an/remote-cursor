@@ -14,7 +14,8 @@ body {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 14px 22px;
+    min-height: 52px;
+    padding: 0 0 0 18px;
     border-bottom: 1px solid var(--border);
     background: linear-gradient(180deg, var(--surface-top), var(--surface));
     box-shadow: 0 4px 14px var(--shadow-soft);
@@ -42,47 +43,76 @@ body {
     border-radius: calc(9px * var(--corner-scale));
 }
 
-/* The connected phone and the Settings button, on the right of the title bar. */
+/* Settings and the window buttons sit flush with the top right corner, like Windows draws them. */
 .header-actions {
     flex: none;
+    align-self: stretch;
+    display: flex;
+}
+
+.window-buttons {
+    display: flex;
+}
+
+.window-button {
+    width: 46px;
+    padding: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-width: 0;
+    justify-content: center;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    transition: background-color 80ms ease-out;
 }
 
-.link-status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 6px 12px;
-    max-width: 220px;
-    font-size: 13px;
-    border-radius: var(--radius-small);
-    background: var(--well);
-    box-shadow: var(--well-shadow);
+.window-button:active,
+.window-button.down {
+    transform: none;
+    box-shadow: none;
 }
 
-.link-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.window-button .icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.5;
 }
 
+.window-button.settings-button .icon {
+    width: 18px;
+    height: 18px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .window-button:hover {
+        border: none;
+        color: var(--text);
+        background: color-mix(in srgb, var(--text) 10%, transparent);
+    }
+
+    .window-button.close:hover {
+        color: #ffffff;
+        background: #c42b1c;
+    }
+}
+
+.window-button.close:active {
+    color: #ffffff;
+    background: color-mix(in srgb, #c42b1c 80%, #000000);
+}
+
+.window-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+/* A small icon-only button, such as closing the Settings panel. */
 .icon-button {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 7px 12px;
-}
-
-/* A narrow window keeps only the dot and the gear. */
-@media (max-width: 560px) {
-    .link-name,
-    .icon-button span {
-        display: none;
-    }
+    padding: 7px;
 }
 
 /* Settings slide in from the right over a dimmed window. */

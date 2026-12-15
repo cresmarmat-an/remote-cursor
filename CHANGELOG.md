@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The PC app's window has no Windows frame. Its own title bar holds the logo and PC name, and you drag it to move the window. A double-click maximizes or restores it.
+- Settings is an icon in the top right corner, next to new minimize, maximize and close buttons. Close still keeps Remote Cursor running in the tray.
+- The connected phone no longer shows in the title bar. The Connected phone card still shows it.
+
 ## 0.1.5
 
 - The PC app has a Settings button in its title bar. It opens a Settings panel with Corners and a Check for updates button. Close it with the X, Esc, or a click beside it.
