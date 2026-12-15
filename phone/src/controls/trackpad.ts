@@ -85,9 +85,16 @@ export function createTrackpad(
         }
     }
 
+    // Fingers on the pad now; the lit edge shows only while at least one is down.
+    const fingers = new Set<number>();
+    const setTouched = (): void => {
+        element.classList.toggle("touched", fingers.size > 0);
+    };
+
     element.addEventListener("pointerdown", (event) => {
         element.setPointerCapture(event.pointerId);
-        element.classList.add("touched");
+        fingers.add(event.pointerId);
+        setTouched();
         perform(recognizer.down(event.pointerId, event.clientX, event.clientY, event.timeStamp));
     });
     element.addEventListener("pointermove", (event) => {
@@ -103,15 +110,15 @@ export function createTrackpad(
     const lift = (event: PointerEvent): void => {
         perform(recognizer.up(event.pointerId, event.timeStamp));
         endScroll();
-        if (!element.matches(":active")) {
-            element.classList.remove("touched");
-        }
+        fingers.delete(event.pointerId);
+        setTouched();
     };
     element.addEventListener("pointerup", lift);
     element.addEventListener("pointercancel", () => {
         perform(recognizer.cancel());
         endScroll();
-        element.classList.remove("touched");
+        fingers.clear();
+        setTouched();
     });
     // A long press would otherwise open the web view's own menu.
     element.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -120,6 +127,8 @@ export function createTrackpad(
         element,
         reset: () => {
             recognizer.cancel();
+            fingers.clear();
+            setTouched();
             pointerCarry.reset();
             scrollCarry.reset();
         },

@@ -9,6 +9,18 @@
     --safe-left: max(env(safe-area-inset-left, 0px), var(--sys-left, 0px));
 }
 
+/*
+    Keys, mouse buttons and scroll arrows look pressed only while a finger is on them,
+    through the .down class their touch handling sets and clears. Android can leave
+    :active on after a touch ends, so it does not count for them.
+*/
+.cap:active:not(.down),
+.mouse-button:active:not(.down),
+.strip-arrow:active:not(.down) {
+    transform: none;
+    box-shadow: var(--raised-shadow);
+}
+
 html,
 body {
     height: 100%;

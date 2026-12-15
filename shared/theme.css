@@ -91,10 +91,6 @@ button {
         box-shadow 60ms ease-out;
 }
 
-button:hover {
-    border-color: var(--accent);
-}
-
 button:active,
 button.down {
     transform: translateY(2px);
@@ -113,8 +109,23 @@ button.primary {
     color: var(--accent-text);
 }
 
-button.primary:hover {
-    border-color: var(--accent-strong);
+/*
+    Hover only where there is a real pointer. On a touch screen the last tapped element
+    stays hovered until something else is tapped, which leaves a stray highlight.
+*/
+@media (hover: hover) and (pointer: fine) {
+    button:hover {
+        border-color: var(--accent);
+    }
+
+    button.primary:hover {
+        border-color: var(--accent-strong);
+    }
+}
+
+/* A tap must not leave a focus ring; keyboard focus still shows one. */
+button:focus:not(:focus-visible) {
+    outline: none;
 }
 
 button.danger {
