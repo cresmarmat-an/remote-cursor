@@ -9,7 +9,7 @@
   <a href="https://github.com/cresmarmat-an/remote-cursor/actions/workflows/release.yml"><img src="https://github.com/cresmarmat-an/remote-cursor/actions/workflows/release.yml/badge.svg" alt="Release status" /></a>
 </p>
 
-<p align="center">Turn your phone into a wireless keyboard and mouse for your PC.</p>
+<p align="center">A fast, lightweight utility that turns your phone into a wireless desktop keyboard and mouse.</p>
 
 ## Building from source
 
