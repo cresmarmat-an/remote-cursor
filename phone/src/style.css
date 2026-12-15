@@ -55,6 +55,39 @@ body {
     max-width: 980px;
 }
 
+/*
+    The title bar stays at the top while the page scrolls under it. It takes over the
+    screen's top padding, so it also covers the status bar area, and its background
+    reaches both edges even though its content keeps the page's width.
+*/
+.screen:not(.control) {
+    padding-top: 0;
+    /* The bar's background reaches past the sides; this keeps that from scrolling sideways. */
+    overflow-x: hidden;
+}
+
+.screen:not(.control) > .bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding-top: max(12px, var(--safe-top));
+    padding-bottom: 10px;
+}
+
+.screen:not(.control) > .bar::before {
+    content: "";
+    position: absolute;
+    inset: 0 -100vmax;
+    z-index: -1;
+    background: var(--page-background) fixed;
+    border-bottom: 1px solid var(--border);
+}
+
+/* The settings title lines up with the wider settings grid. */
+.screen:not(.control):has(> .settings-grid) > .bar {
+    max-width: 980px;
+}
+
 .settings-grid {
     display: grid;
     grid-template-columns: 1fr;

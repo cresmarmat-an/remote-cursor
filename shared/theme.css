@@ -37,6 +37,11 @@
     color-scheme: dark;
 }
 
+/* The page's glow, in one place so fixed title bars can paint the same background. */
+:root {
+    --page-background: radial-gradient(120% 80% at 50% 0%, var(--bg-glow), var(--bg) 70%);
+}
+
 @media (prefers-color-scheme: light) {
     :root {
         --bg: #e8edf7;
@@ -67,7 +72,7 @@ html,
 body {
     margin: 0;
     height: 100%;
-    background: radial-gradient(120% 80% at 50% 0%, var(--bg-glow), var(--bg) 70%) fixed;
+    background: var(--page-background) fixed;
     color: var(--text);
     font-family: var(--font);
     font-size: 15px;

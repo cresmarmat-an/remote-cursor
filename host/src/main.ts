@@ -203,18 +203,30 @@ function render(): void {
         return;
     }
     hostNameLabel.textContent = state.hostName;
+    hostNameLabel.title = state.hostName;
     if (confirmingRemoval !== null && !state.devices.some((device) => device.id === confirmingRemoval)) {
         confirmingRemoval = null;
     }
     const update = updateNotice.view();
+    // The activity list scrolls by itself; a redraw must not jump it back to the top.
+    const activityScroll = app.querySelector(".activity")?.scrollTop ?? 0;
+    const activity = activityCard(state);
     app.replaceChildren(
         ...(update === null ? [] : [update]),
         ...notices(state),
-        connectedCard(state),
-        pairingCard(state),
-        devicesCard(state),
-        ...[activityCard(state)].filter((card): card is HTMLElement => card !== null),
+        h("div", { className: "columns" }, [
+            h("div", { className: "column pairing-column" }, [pairingCard(state)]),
+            h("div", { className: "column status-column" }, [
+                connectedCard(state),
+                devicesCard(state),
+                ...(activity === null ? [] : [activity]),
+            ]),
+        ]),
     );
+    const activityList = app.querySelector(".activity");
+    if (activityList !== null) {
+        activityList.scrollTop = activityScroll;
+    }
 }
 
 async function start(): Promise<void> {

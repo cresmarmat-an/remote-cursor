@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4
+
+- Keys, mouse buttons and other buttons look pressed only while your finger is on them. Nothing stays highlighted after you let go. Caps Lock lights and locked modifier keys still show their state.
+- The trackpad's edge stops lighting up as soon as you lift your finger.
+- On the phone, the title bar of Settings and the other pages stays at the top while the page scrolls.
+- The PC app opens in a wider window and uses it: pairing on the left, the connected phone, paired phones and activity on the right. The title bar and footer stay put, and a narrow window goes back to one column with the connected phone first.
+- The activity list on the PC no longer jumps back to the top every 30 seconds.
+- Long PC names no longer push the title bar out of shape.
+- The phone and PC apps work together from 0.1.2 on, so you can update them in any order.
+
 ## 0.1.3
 
 - The middle mouse button now sits in the middle, between the left and right buttons, in every layout.
