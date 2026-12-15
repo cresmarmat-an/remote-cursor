@@ -1,9 +1,11 @@
 import { h } from "../../../shared/dom";
 import { GestureRecognizer, type GestureAction } from "../gestures";
-import { icon } from "../icons";
+import type { PressFeedback } from "../haptics";
+import { icon, type IconName } from "../icons";
 import { Carry, pointerGain, wheelUnits } from "../motion";
-import { button, pointerMove, scroll, type InputEvent } from "../protocol";
+import { button, pointerMove, scroll, type InputEvent, type MouseButton } from "../protocol";
 import type { Settings } from "../settings";
+import { holdable } from "./press";
 
 /*
     Puts the keyboard's held and latched modifiers down for a click or scroll, so Ctrl+click
@@ -124,32 +126,45 @@ export function createTrackpad(
     };
 }
 
-// Left and right buttons that stay pressed while held, for drags and precise clicks.
-export function createMouseButtons(send: (...events: InputEvent[]) => void, modifiers: ModifierHooks): HTMLElement {
-    const make = (which: "Left" | "Right"): HTMLElement => {
-        const label = which === "Left" ? "Left click" : "Right click";
+const BUTTON_LABELS: Record<MouseButton, string> = {
+    Left: "Left click",
+    Middle: "Middle click",
+    Right: "Right click",
+};
+
+const BUTTON_ICONS: Record<MouseButton, IconName> = {
+    Left: "mouseLeft",
+    Middle: "mouseMiddle",
+    Right: "mouseRight",
+};
+
+/*
+    Left, middle and right buttons that stay pressed while held, for drags and precise
+    clicks. Left and right share the width equally, so the middle button sits exactly
+    between them.
+*/
+export function createMouseButtons(
+    send: (...events: InputEvent[]) => void,
+    modifiers: ModifierHooks,
+    feedback: PressFeedback,
+): HTMLElement {
+    const make = (which: MouseButton): HTMLElement => {
+        const label = BUTTON_LABELS[which];
         const id = `mouse-${which}`;
-        const element = h("button", { className: "mouse-button", attrs: { "aria-label": label, title: label } }, [
-            icon(which === "Left" ? "mouseLeft" : "mouseRight"),
+        const element = h("button", { className: `mouse-button ${which.toLowerCase()}`, attrs: { "aria-label": label, title: label } }, [
+            icon(BUTTON_ICONS[which]),
         ]);
-        let held = false;
-        const release = (): void => {
-            if (held) {
-                held = false;
-                element.classList.remove("held");
+        holdable(
+            element,
+            () => {
+                feedback();
+                send(...modifiers.engage(id), button(which, true));
+            },
+            () => {
                 send(button(which, false), ...modifiers.finish(id));
-            }
-        };
-        element.addEventListener("pointerdown", (event) => {
-            element.setPointerCapture(event.pointerId);
-            held = true;
-            element.classList.add("held");
-            send(...modifiers.engage(id), button(which, true));
-        });
-        element.addEventListener("pointerup", release);
-        element.addEventListener("pointercancel", release);
-        element.addEventListener("contextmenu", (event) => event.preventDefault());
+            },
+        );
         return element;
     };
-    return h("div", { className: "mouse-buttons" }, [make("Left"), make("Right")]);
+    return h("div", { className: "mouse-buttons" }, [make("Left"), make("Middle"), make("Right")]);
 }

@@ -37,8 +37,11 @@ export function holdable(element: HTMLElement, onDown: () => void, onUp: () => v
     element.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
-// Acts on touch down and repeats while held, for buttons that are not keys, such as scrolling.
-export function pressable(element: HTMLElement, onPress: () => void): void {
+/*
+    Acts on touch down and repeats while held, for buttons that are not keys, such as
+    scrolling. `onRelease` runs once the finger lifts.
+*/
+export function pressable(element: HTMLElement, onPress: () => void, onRelease: () => void): void {
     let delayTimer: number | undefined;
     let repeatTimer: number | undefined;
     holdable(
@@ -52,6 +55,7 @@ export function pressable(element: HTMLElement, onPress: () => void): void {
         () => {
             window.clearTimeout(delayTimer);
             window.clearInterval(repeatTimer);
+            onRelease();
         },
     );
 }

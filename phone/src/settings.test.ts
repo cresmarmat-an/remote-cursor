@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultCustomLayout } from "./layout";
 import { cleanName, defaultSettings, parseSettings, phoneNameFromUserAgent } from "./settings";
 
 const defaults = defaultSettings("Pixel 7");
@@ -21,6 +22,9 @@ describe("parseSettings", () => {
             showKeypads: false,
             orientation: "portrait",
             inputMode: "mouse",
+            layoutPreset: "mirrored",
+            customLayout: "broken",
+            vibrate: 0,
         });
         expect(parseSettings(saved, defaults)).toEqual({
             phoneName: "My phone",
@@ -32,6 +36,9 @@ describe("parseSettings", () => {
             showKeypads: false,
             orientation: "portrait",
             inputMode: "mouse",
+            layoutPreset: "mirrored",
+            customLayout: defaultCustomLayout(),
+            vibrate: true,
         });
     });
 
@@ -53,6 +60,16 @@ describe("parseSettings", () => {
             expect(parseSettings(JSON.stringify({ inputMode }), defaults).inputMode).toBe("both");
         }
         expect(parseSettings(JSON.stringify({ inputMode: "keyboard" }), defaults).inputMode).toBe("keyboard");
+    });
+
+    it("uses the standard layout and vibration unless something else was saved", () => {
+        expect(defaults.layoutPreset).toBe("standard");
+        expect(defaults.vibrate).toBe(true);
+        const saved = JSON.stringify({ layoutPreset: "custom", customLayout: { portrait: { stripSide: "right" } } });
+        const parsed = parseSettings(saved, defaults);
+        expect(parsed.layoutPreset).toBe("custom");
+        expect(parsed.customLayout.portrait.stripSide).toBe("right");
+        expect(parsed.customLayout.landscape).toEqual(defaultCustomLayout().landscape);
     });
 
     it("refuses an empty name", () => {

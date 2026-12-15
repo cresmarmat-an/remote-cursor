@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3
+
+- The middle mouse button now sits in the middle, between the left and right buttons, in every layout.
+- Layouts: pick one in Settings. Standard, Typing (bigger keys), Big trackpad, Mirrored (keyboard and trackpad swapped, scroll strip on the right), or My layout.
+- Make your own layout: tap the layout button at the top of the control screen, then drag the bar between the keyboard and trackpad to resize them, swap them, move the scroll strip left or right or hide it, put the mouse buttons above or below the trackpad or hide them, and set the trackpad's width. Upright and sideways keep their own layouts.
+- The phone can vibrate briefly when a key or mouse button goes down. Turn it off in Settings.
+- Fixed: held modifiers now apply to the scroll strip and the middle button, so Ctrl and the scroll strip zooms.
+- Fixed: a mouse button could stay down if Android took the touch away mid-press.
+- Fixed: the keypads button showed upright with the trackpad, where the keypads never fit.
+- Only the phone app changed. It works with the 0.1.2 PC app, but updating both is fine.
+
 ## 0.1.2
 
 - Update both apps. The phone and the PC now talk in a newer way, so 0.1.2 doesn't connect to 0.1.1 or older.

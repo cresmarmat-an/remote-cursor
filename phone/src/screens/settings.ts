@@ -10,6 +10,7 @@ import {
     type Orientation,
     type Settings,
 } from "../settings";
+import { LAYOUT_PRESETS, type LayoutPreset } from "../layout";
 import type { UpdateStatus } from "../updates";
 
 const ORIENTATION_LABELS: Record<Orientation, string> = {
@@ -22,6 +23,14 @@ const INPUT_MODE_LABELS: Record<InputMode, string> = {
     both: "Keyboard and mouse",
     keyboard: "Keyboard",
     mouse: "Mouse",
+};
+
+const LAYOUT_LABELS: Record<LayoutPreset, string> = {
+    standard: "Standard",
+    typing: "Typing",
+    trackpad: "Big trackpad",
+    mirrored: "Mirrored",
+    custom: "My layout",
 };
 
 type Range = { min: number; max: number; step: number };
@@ -126,6 +135,13 @@ export function settingsScreen(app: App): ScreenView {
                 choice("Show on the control screen", INPUT_MODES, INPUT_MODE_LABELS, draft.inputMode, (value) => {
                     draft = { ...draft, inputMode: value };
                 }),
+                choice("Layout", LAYOUT_PRESETS, LAYOUT_LABELS, draft.layoutPreset, (value) => {
+                    draft = { ...draft, layoutPreset: value };
+                }),
+                h("p", {
+                    className: "muted small",
+                    text: "To make your own, tap the layout button at the top of the control screen and move the panels. Upright and sideways keep their own layouts.",
+                }),
                 choice("Screen orientation", ORIENTATIONS, ORIENTATION_LABELS, draft.orientation, (value) => {
                     draft = { ...draft, orientation: value };
                 }),
@@ -163,6 +179,9 @@ export function settingsScreen(app: App): ScreenView {
                         draft = { ...draft, showKeypads: value };
                     },
                 ),
+                toggle("Vibrate on press", "A short buzz when a key or mouse button goes down.", draft.vibrate, (value) => {
+                    draft = { ...draft, vibrate: value };
+                }),
             ]),
             h("section", { className: "card stack" }, [
                 h("h2", { text: "This phone" }),

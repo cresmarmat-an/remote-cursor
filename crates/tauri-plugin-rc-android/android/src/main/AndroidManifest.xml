@@ -7,6 +7,9 @@
     <!-- Updates download a new APK and hand it to Android's installer, which asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- A short buzz when a key goes down; a normal permission, so Android never asks. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application>
         <provider
             android:name="io.github.cresmarmatan.remotecursor.bridge.UpdateFileProvider"

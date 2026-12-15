@@ -1,11 +1,15 @@
 import { h } from "../../../shared/dom";
 import type { App, ScreenView } from "../app";
+import { createDivider } from "../controls/divider";
 import { Keyboard } from "../controls/keyboard";
+import { LayoutEditor } from "../controls/layout-editor";
 import { createScrollStrip } from "../controls/scroll-strip";
 import { createTextCapture } from "../controls/text-capture";
 import { createMouseButtons, createTrackpad, type ModifierHooks } from "../controls/trackpad";
+import { pressFeedback } from "../haptics";
 import { icon, type IconName } from "../icons";
 import { KeyState } from "../key-state";
+import { clampShare, panelLayout, standardPanel, withPanel, type Facing, type PanelLayout } from "../layout";
 import type { InputEvent } from "../protocol";
 import { INPUT_MODES, type InputMode } from "../settings";
 
@@ -31,10 +35,18 @@ const MODE_NAMES: Record<InputMode, string> = {
     mouse: "mouse only",
 };
 
+// Puts `children` in `parent` in that order, leaving the page alone when they already are.
+function arrange(parent: HTMLElement, children: readonly HTMLElement[]): void {
+    const same = parent.children.length === children.length && children.every((child, index) => parent.children[index] === child);
+    if (!same) {
+        parent.replaceChildren(...children);
+    }
+}
+
 /*
     The keyboard and trackpad for a connected PC. The input mode picks what fills the
-    screen: both, the keyboard alone or the trackpad alone. Sideways, the keyboard sits
-    above the trackpad; upright, the trackpad sits above the main keys.
+    screen: both, the keyboard alone or the trackpad alone. The layout, a built-in preset
+    or the user's own, places the panels for each way the phone is held.
 */
 export function controlScreen(app: App): ScreenView {
     const send = (...events: InputEvent[]): void => {
@@ -43,7 +55,8 @@ export function controlScreen(app: App): ScreenView {
         }
     };
     const keys = new KeyState();
-    const keyboard = new Keyboard(send, keys);
+    const feedback = pressFeedback(app.settings.vibrate);
+    const keyboard = new Keyboard(send, keys, feedback);
     // Clicks and scrolls pick up held modifiers; the caps then show what was used up.
     const modifierHooks: ModifierHooks = {
         engage: (id) => {
@@ -58,7 +71,8 @@ export function controlScreen(app: App): ScreenView {
         },
     };
     const trackpad = createTrackpad(app.settings, send, modifierHooks);
-    const mouseButtons = createMouseButtons(send, modifierHooks);
+    const mouseButtons = createMouseButtons(send, modifierHooks, feedback);
+    const scrollStrip = createScrollStrip(app.settings, send, modifierHooks);
     keyboard.setKeypadsShown(app.settings.showKeypads);
 
     const iconButton = (name: IconName, label: string, onClick: () => void): HTMLButtonElement =>
@@ -104,13 +118,19 @@ export function controlScreen(app: App): ScreenView {
         }
     });
 
+    const layoutButton = iconButton("layout", "Edit the layout", () => setEditing(true));
+
     const statusDot = h("span", { className: "dot" });
     const statusText = h("span", { className: "status-text" });
     const notice = h("div", { className: "notice", attrs: { hidden: "" } });
     const overlay = h("div", { className: "overlay", attrs: { hidden: "" } });
 
     const top = h("header", { className: "control-top" }, [
-        h("div", { className: "top-side" }, [iconButton("disconnect", "Disconnect", () => app.disconnect()), modeButton]),
+        h("div", { className: "top-side" }, [
+            iconButton("disconnect", "Disconnect", () => app.disconnect()),
+            modeButton,
+            layoutButton,
+        ]),
         h("div", { className: "status-pill" }, [statusDot, statusText]),
         h("div", { className: "top-side end" }, [
             phoneKeyboardButton,
@@ -119,19 +139,64 @@ export function controlScreen(app: App): ScreenView {
         ]),
     ]);
 
-    const padColumn = h("div", { className: "pad-column" }, [trackpad.element, mouseButtons]);
-    const pointerDeck = h("div", { className: "pointer-deck" }, [createScrollStrip(app.settings, send), padColumn]);
+    const padColumn = h("div", { className: "pad-column" });
+    const pointerDeck = h("div", { className: "pointer-deck" });
     const deck = h("div", { className: "deck" });
+
+    const landscape = window.matchMedia(LANDSCAPE);
+    const facing = (): Facing => (landscape.matches ? "landscape" : "portrait");
+    const currentPanel = (): PanelLayout => panelLayout(app.settings.layoutPreset, app.settings.customLayout, facing());
+
+    // Saves an edit as the custom layout and shows it.
+    const editLayout = (edit: (panel: PanelLayout) => PanelLayout): void => {
+        const customLayout = withPanel(app.settings.layoutPreset, app.settings.customLayout, facing(), edit);
+        app.saveSettings({ ...app.settings, layoutPreset: "custom", customLayout });
+        layout();
+    };
+    const editor = new LayoutEditor({
+        change: editLayout,
+        reset: () => editLayout(() => standardPanel(facing())),
+        done: () => setEditing(false),
+    });
+
+    // Dragging the bar shows the new split at once and saves it when the finger lifts.
+    let draggedShare: number | null = null;
+    const divider = createDivider(() => deck, {
+        move: (fraction) => {
+            const share = clampShare(currentPanel().keyboardFirst ? fraction : 1 - fraction);
+            draggedShare = share;
+            element.style.setProperty("--keyboard-share", String(share));
+        },
+        release: () => {
+            const share = draggedShare;
+            draggedShare = null;
+            if (share !== null) {
+                editLayout((panel) => ({ ...panel, keyboardShare: share }));
+            }
+        },
+    });
 
     const element = h("div", { className: "screen control" }, [
         top,
+        editor.element,
         notice,
         h("div", { className: "deck-wrap" }, [deck, overlay]),
         capture.element,
     ]);
 
-    // Places the keyboard and trackpad for the input mode and the way the phone is held.
-    const landscape = window.matchMedia(LANDSCAPE);
+    let editing = false;
+    function setEditing(on: boolean): void {
+        if (on) {
+            // Nothing may stay held while the panels stop taking touches.
+            send(...keys.releaseAll());
+            trackpad.reset();
+            capture.close();
+        }
+        editing = on;
+        layout();
+    }
+
+    // Places the panels for the input mode, the layout and the way the phone is held.
     let shownMode: InputMode | null = null;
     function layout(): void {
         const mode = app.settings.inputMode;
@@ -141,26 +206,49 @@ export function controlScreen(app: App): ScreenView {
             trackpad.reset();
         }
         shownMode = mode;
+        if (mode === "keyboard") {
+            // Keys alone have nothing to arrange.
+            editing = false;
+        }
+        const panel = currentPanel();
         element.classList.toggle("landscape", landscape.matches);
         element.classList.toggle("portrait", !landscape.matches);
+        element.classList.toggle("editing", editing);
         for (const each of INPUT_MODES) {
             element.classList.toggle(`mode-${each}`, each === mode);
         }
+        element.style.setProperty("--keyboard-share", String(panel.keyboardShare));
+        element.style.setProperty("--trackpad-width", mode === "both" ? `${panel.trackpadWidth * 100}%` : "100%");
+
         const label = `Showing ${MODE_NAMES[mode]}. Tap to switch.`;
         modeButton.replaceChildren(icon(MODE_ICONS[mode]));
         modeButton.setAttribute("aria-label", label);
         modeButton.title = label;
-        keypadsButton.hidden = mode === "mouse";
+        // Upright with the trackpad, the keypads never fit, so their button would do nothing.
+        keypadsButton.hidden = mode === "mouse" || (mode === "both" && !landscape.matches);
         phoneKeyboardButton.hidden = mode === "mouse";
+        layoutButton.hidden = mode === "keyboard";
+        top.hidden = editing;
+        editor.element.hidden = !editing;
+        if (editing) {
+            editor.show(panel, facing(), mode);
+        }
         if (mode === "mouse") {
             capture.close();
-            deck.replaceChildren(pointerDeck);
+        }
+
+        const buttons = panel.buttonsPlace === "off" ? [] : [mouseButtons];
+        arrange(padColumn, panel.buttonsPlace === "above" ? [...buttons, trackpad.element] : [trackpad.element, ...buttons]);
+        const strip = panel.stripSide === "off" ? [] : [scrollStrip];
+        arrange(pointerDeck, panel.stripSide === "right" ? [padColumn, ...strip] : [...strip, padColumn]);
+        if (mode === "mouse") {
+            arrange(deck, [pointerDeck]);
         } else if (mode === "keyboard") {
-            deck.replaceChildren(keyboard.element);
-        } else if (landscape.matches) {
-            deck.replaceChildren(keyboard.element, pointerDeck);
+            arrange(deck, [keyboard.element]);
+        } else if (panel.keyboardFirst) {
+            arrange(deck, [keyboard.element, divider, pointerDeck]);
         } else {
-            deck.replaceChildren(pointerDeck, keyboard.element);
+            arrange(deck, [pointerDeck, divider, keyboard.element]);
         }
         keyboard.refresh();
     }

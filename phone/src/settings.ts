@@ -1,3 +1,6 @@
+import { defaultCustomLayout, parsePreset, parseScreenLayout, type LayoutPreset, type ScreenLayout } from "./layout";
+import { booleanOr, fieldsOf, numberIn, oneOf } from "./parse";
+
 /*
     The user's trackpad and keyboard settings, saved on the phone. Anything missing or out
     of range in the saved copy falls back to the default, so a bad save never breaks the app.
@@ -15,6 +18,11 @@ export interface Settings {
     showKeypads: boolean;
     orientation: Orientation;
     inputMode: InputMode;
+    layoutPreset: LayoutPreset;
+    // The layout shaped on the control screen; kept while a built-in preset is in use.
+    customLayout: ScreenLayout;
+    // A short buzz when a key or mouse button goes down.
+    vibrate: boolean;
 }
 
 // What the control screen shows: both, or one of them on the whole screen.
@@ -41,6 +49,9 @@ export function defaultSettings(phoneName: string): Settings {
         showKeypads: true,
         orientation: "auto",
         inputMode: "both",
+        layoutPreset: "standard",
+        customLayout: defaultCustomLayout(),
+        vibrate: true,
     };
 }
 
@@ -64,20 +75,6 @@ export function cleanName(name: string): string {
     return cleaned;
 }
 
-function numberIn(value: unknown, range: { min: number; max: number }, fallback: number): number {
-    return typeof value === "number" && Number.isFinite(value) && value >= range.min && value <= range.max
-        ? value
-        : fallback;
-}
-
-function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
-    return options.find((option) => option === value) ?? fallback;
-}
-
-function booleanOr(value: unknown, fallback: boolean): boolean {
-    return typeof value === "boolean" ? value : fallback;
-}
-
 export function parseSettings(saved: string | null, defaults: Settings): Settings {
     if (saved === null) {
         return defaults;
@@ -88,10 +85,10 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
     } catch {
         return defaults;
     }
-    if (typeof raw !== "object" || raw === null) {
+    const fields = fieldsOf(raw);
+    if (fields === null) {
         return defaults;
     }
-    const fields = raw as Record<string, unknown>;
     const name = typeof fields["phoneName"] === "string" ? cleanName(fields["phoneName"]) : "";
     return {
         phoneName: name === "" ? defaults.phoneName : name,
@@ -103,6 +100,9 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
         showKeypads: booleanOr(fields["showKeypads"], defaults.showKeypads),
         orientation: oneOf(ORIENTATIONS, fields["orientation"], defaults.orientation),
         inputMode: oneOf(INPUT_MODES, fields["inputMode"], defaults.inputMode),
+        layoutPreset: parsePreset(fields["layoutPreset"], defaults.layoutPreset),
+        customLayout: parseScreenLayout(fields["customLayout"]),
+        vibrate: booleanOr(fields["vibrate"], defaults.vibrate),
     };
 }
 

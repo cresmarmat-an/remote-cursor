@@ -1,26 +1,41 @@
 import { h } from "../../../shared/dom";
 import { icon } from "../icons";
 import { Carry, wheelUnits } from "../motion";
-import { button, scroll, type InputEvent } from "../protocol";
+import { scroll, type InputEvent } from "../protocol";
 import type { Settings } from "../settings";
 import { pressable } from "./press";
+import type { ModifierHooks } from "./trackpad";
 
 // One wheel notch, as Windows counts it.
 const NOTCH = 120;
+const STRIP_ID = "scroll-strip";
 
 /*
     A narrow strip beside the trackpad: drag along it to scroll with one finger, or hold the
-    arrows to scroll a notch at a time. The button above it is the middle mouse button.
+    arrows to scroll a notch at a time. Held modifiers apply, so Ctrl+scroll zooms.
 */
-export function createScrollStrip(settings: Settings, send: (...events: InputEvent[]) => void): HTMLElement {
+export function createScrollStrip(
+    settings: Settings,
+    send: (...events: InputEvent[]) => void,
+    modifiers: ModifierHooks,
+): HTMLElement {
     const carry = new Carry();
     let lastY: number | null = null;
+
+    // One scroll step; one-shot modifiers stay down until the finger lifts.
+    const scrollBy = (dy: number): void => send(...modifiers.engage(STRIP_ID), scroll(0, dy));
+    const endScroll = (): void => {
+        const events = modifiers.finish(STRIP_ID);
+        if (events.length > 0) {
+            send(...events);
+        }
+    };
 
     const arrow = (direction: 1 | -1): HTMLElement => {
         const element = h("button", { className: "strip-arrow", attrs: { "aria-label": direction > 0 ? "Scroll up" : "Scroll down" } }, [
             icon(direction > 0 ? "up" : "down"),
         ]);
-        pressable(element, () => send(scroll(0, direction * NOTCH)));
+        pressable(element, () => scrollBy(direction * NOTCH), endScroll);
         return element;
     };
 
@@ -39,34 +54,20 @@ export function createScrollStrip(settings: Settings, send: (...events: InputEve
         lastY = event.clientY;
         const step = carry.take(0, units.dy);
         if (step.dy !== 0) {
-            send(scroll(0, step.dy));
+            scrollBy(step.dy);
         }
     });
     const lift = (): void => {
+        if (lastY === null) {
+            return;
+        }
         lastY = null;
         track.classList.remove("touched");
+        endScroll();
     };
     track.addEventListener("pointerup", lift);
     track.addEventListener("pointercancel", lift);
+    track.addEventListener("lostpointercapture", lift);
 
-    const middle = h("button", { className: "strip-middle", attrs: { "aria-label": "Middle click" } }, [icon("mouse")]);
-    let middleHeld = false;
-    const releaseMiddle = (): void => {
-        if (middleHeld) {
-            middleHeld = false;
-            middle.classList.remove("down");
-            send(button("Middle", false));
-        }
-    };
-    middle.addEventListener("pointerdown", (event) => {
-        event.preventDefault();
-        middle.setPointerCapture(event.pointerId);
-        middleHeld = true;
-        middle.classList.add("down");
-        send(button("Middle", true));
-    });
-    middle.addEventListener("pointerup", releaseMiddle);
-    middle.addEventListener("pointercancel", releaseMiddle);
-
-    return h("div", { className: "scroll-strip" }, [middle, h("div", { className: "strip-body" }, [arrow(1), track, arrow(-1)])]);
+    return h("div", { className: "scroll-strip" }, [arrow(1), track, arrow(-1)]);
 }

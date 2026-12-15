@@ -24,6 +24,9 @@ const PATHS = {
     mouse: ["M8 4h8a3 3 0 0 1 3 3v8a7 7 0 0 1-14 0V7a3 3 0 0 1 3-3Z", "M12 4v6"],
     mouseLeft: [MOUSE_BODY, MOUSE_SPLIT],
     mouseRight: [MOUSE_BODY, MOUSE_SPLIT],
+    mouseMiddle: [MOUSE_BODY, "M4 10.5h16"],
+    layout: ["M3 4h18v16H3z", "M3 11h18", "M9 11v9"],
+    swap: ["M7 4v14", "M4 15l3 3 3-3", "M17 20V6", "M14 9l3-3 3 3"],
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -32,6 +35,7 @@ export type IconName = keyof typeof PATHS;
 const FILLS: Partial<Record<IconName, readonly string[]>> = {
     mouseLeft: ["M12 3H8a4 4 0 0 0-4 4v3.5h8Z"],
     mouseRight: ["M12 3h4a4 4 0 0 1 4 4v3.5h-8Z"],
+    mouseMiddle: ["M10.5 5.5a1.5 1.5 0 0 1 3 0v2.5a1.5 1.5 0 0 1-3 0Z"],
 };
 
 export function icon(name: IconName): SVGSVGElement {

@@ -305,9 +305,7 @@ input[type="range"],
 /* The keyboard sits on a raised tray; each cap is raised again above it. */
 
 .keyboard {
-    flex: 0 0 auto;
-    /* Short phones keep room for the trackpad; tall ones don't grow keys past thumb size. */
-    height: clamp(150px, 56%, 440px);
+    flex: 1 1 auto;
     min-height: 0;
     display: flex;
     gap: calc(var(--key-gap) * 4);
@@ -340,16 +338,18 @@ input[type="range"],
     display: none;
 }
 
-/* Keyboard only: the keys take the whole screen. */
-.screen.control.mode-keyboard .keyboard {
-    flex: 1 1 auto;
-    height: auto;
+/* With both shown, the layout's share of the height goes to the keys and the rest to the trackpad. */
+.screen.control.mode-both .keyboard {
+    flex: var(--keyboard-share, 0.5) 1 0;
+    min-height: 96px;
 }
 
-/* Upright, the trackpad sits on top and the main keys below it at full width. */
-.screen.control.portrait.mode-both .keyboard {
-    height: clamp(170px, 44%, 340px);
+.screen.control.mode-both .pointer-deck {
+    flex: calc(1 - var(--keyboard-share, 0.5)) 1 0;
+    min-height: 96px;
 }
+
+/* Upright with the trackpad, the main keys take the full width. */
 
 .screen.control.portrait.mode-both .nav-keys,
 .screen.control.portrait.mode-both .number-pad {
@@ -447,23 +447,17 @@ input[type="range"],
     flex: 1;
     min-height: 0;
     display: flex;
+    justify-content: center;
     gap: 8px;
 }
 
-.screen.control.landscape .pointer-deck {
-    justify-content: center;
-}
-
+/* The layout sets how wide the trackpad is; it stays centered with the scroll strip beside it. */
 .pad-column {
-    flex: 1;
+    flex: 0 1 var(--trackpad-width, 100%);
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
-}
-
-.screen.control.landscape.mode-both .pad-column {
-    flex: 0 1 46%;
 }
 
 .trackpad {
@@ -505,17 +499,25 @@ input[type="range"],
     flex: none;
 }
 
-.screen.control.landscape.mode-both .mouse-buttons,
-.screen.control.portrait.mode-both .mouse-buttons {
+.screen.control.mode-both .mouse-buttons {
     height: 40px;
 }
 
+/* Left and right share the row equally, so the narrower middle button sits exactly between them. */
 .mouse-button {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
     touch-action: none;
 }
 
-.mouse-button.held {
+.mouse-button.middle {
+    flex: 0 0 clamp(44px, 18%, 76px);
+}
+
+.mouse-button.down {
     background: linear-gradient(180deg, var(--accent-top), var(--accent));
     border-color: var(--accent);
     color: var(--accent-text);
@@ -526,21 +528,6 @@ input[type="range"],
 .scroll-strip {
     flex: none;
     width: 38px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.strip-middle {
-    height: 30px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    touch-action: none;
-}
-
-.strip-body {
-    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -672,11 +659,12 @@ input[type="range"],
 
 .segments {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
 }
 
 .segment {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     padding: 10px 6px;
     font-size: 14px;
@@ -686,4 +674,94 @@ input[type="range"],
     background: linear-gradient(180deg, var(--accent-top), var(--accent));
     border-color: var(--accent);
     color: var(--accent-text);
+}
+
+/* Layout editing: the panels stop taking touches and show their edges; the bar between them resizes. */
+
+.layout-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    background: linear-gradient(180deg, var(--surface-top), var(--surface));
+    box-shadow: var(--panel-shadow);
+}
+
+.editor-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.editor-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.editor-width {
+    flex: 1 1 120px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.editor-width input {
+    flex: 1;
+    min-width: 0;
+}
+
+.editor-hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.screen.control.editing .keyboard,
+.screen.control.editing .pointer-deck {
+    pointer-events: none;
+    opacity: 0.7;
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+}
+
+.layout-divider {
+    display: none;
+}
+
+.screen.control.editing.mode-both .layout-divider {
+    flex: none;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    cursor: row-resize;
+}
+
+.divider-grip {
+    width: 64px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.layout-divider.down .divider-grip {
+    width: 96px;
 }

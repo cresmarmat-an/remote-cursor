@@ -1,4 +1,5 @@
 import { h } from "../../../shared/dom";
+import type { PressFeedback } from "../haptics";
 import type { KeyState, Modifier } from "../key-state";
 import {
     mainBlock,
@@ -38,6 +39,7 @@ export class Keyboard {
     constructor(
         private readonly send: Send,
         private readonly keys: KeyState,
+        private readonly feedback: PressFeedback,
     ) {
         this.element = h("div", { className: "keyboard" }, [
             this.block(mainBlock(), "key-block main-keys"),
@@ -104,7 +106,10 @@ export class Keyboard {
             this.modifierCaps.push([action.name, element]);
             holdable(
                 element,
-                () => this.update(this.keys.modifierDown(action.name)),
+                () => {
+                    this.feedback();
+                    this.update(this.keys.modifierDown(action.name));
+                },
                 () => this.update(this.keys.modifierUp(action.name)),
             );
             return element;
@@ -118,6 +123,7 @@ export class Keyboard {
         holdable(
             element,
             () => {
+                this.feedback();
                 pressed = this.keys.fnActive() && action.media !== undefined ? action.media.key : action.key;
                 this.update(this.keys.keyDown(id, pressed));
             },
