@@ -51,6 +51,7 @@ const VK_SNAPSHOT: u16 = 0x2C;
 const VK_INSERT: u16 = 0x2D;
 const VK_DELETE: u16 = 0x2E;
 const VK_LWIN: u16 = 0x5B;
+const VK_RWIN: u16 = 0x5C;
 const VK_APPS: u16 = 0x5D;
 const VK_NUMPAD0: u16 = 0x60;
 const VK_MULTIPLY: u16 = 0x6A;
@@ -61,6 +62,12 @@ const VK_DIVIDE: u16 = 0x6F;
 const VK_F1: u16 = 0x70;
 const VK_NUMLOCK: u16 = 0x90;
 const VK_SCROLL: u16 = 0x91;
+const VK_LSHIFT: u16 = 0xA0;
+const VK_RSHIFT: u16 = 0xA1;
+const VK_LCONTROL: u16 = 0xA2;
+const VK_RCONTROL: u16 = 0xA3;
+const VK_LMENU: u16 = 0xA4;
+const VK_RMENU: u16 = 0xA5;
 const VK_VOLUME_MUTE: u16 = 0xAD;
 const VK_VOLUME_DOWN: u16 = 0xAE;
 const VK_VOLUME_UP: u16 = 0xAF;
@@ -110,6 +117,25 @@ pub fn key_target(key: Key) -> KeyTarget {
         Key::NumpadDecimal => plain(VK_DECIMAL),
         // The keypad's Enter is the extended form of the main Enter key.
         Key::NumpadEnter => extended(VK_RETURN),
+        // Right Ctrl and right Alt are the extended forms of the left ones; Shift has two scan codes.
+        Key::ShiftLeft => plain(VK_LSHIFT),
+        Key::ShiftRight => plain(VK_RSHIFT),
+        Key::ControlLeft => plain(VK_LCONTROL),
+        Key::ControlRight => extended(VK_RCONTROL),
+        Key::AltLeft => plain(VK_LMENU),
+        Key::AltRight => extended(VK_RMENU),
+        Key::MetaRight => extended(VK_RWIN),
+    }
+}
+
+// The modifier a virtual key holds, whichever side it is on; `NONE` for other keys.
+pub fn modifier_of(key: VirtualKey) -> Modifiers {
+    match key.code {
+        VK_SHIFT | VK_LSHIFT | VK_RSHIFT => Modifiers::SHIFT,
+        VK_CONTROL | VK_LCONTROL | VK_RCONTROL => Modifiers::CTRL,
+        VK_MENU | VK_LMENU | VK_RMENU => Modifiers::ALT,
+        VK_LWIN | VK_RWIN => Modifiers::META,
+        _ => Modifiers::NONE,
     }
 }
 
@@ -183,6 +209,45 @@ mod tests {
         assert_eq!(key_target(Key::NumLock), extended(0x90));
         assert_eq!(key_target(Key::ScrollLock), plain(0x91));
         assert_eq!(key_target(Key::Pause), plain(0x13));
+    }
+
+    #[test]
+    fn left_and_right_modifiers_are_distinct() {
+        assert_eq!(key_target(Key::ShiftLeft), plain(0xA0));
+        assert_eq!(key_target(Key::ShiftRight), plain(0xA1));
+        assert_eq!(key_target(Key::ControlLeft), plain(0xA2));
+        assert_eq!(key_target(Key::ControlRight), extended(0xA3));
+        assert_eq!(key_target(Key::AltLeft), plain(0xA4));
+        assert_eq!(key_target(Key::AltRight), extended(0xA5));
+        assert_eq!(key_target(Key::Meta), extended(0x5B));
+        assert_eq!(key_target(Key::MetaRight), extended(0x5C));
+    }
+
+    #[test]
+    fn modifier_of_covers_both_sides() {
+        let bit = |key: Key| match key_target(key) {
+            KeyTarget::Virtual(virtual_key) => modifier_of(virtual_key),
+            KeyTarget::Character(_) => Modifiers::NONE,
+        };
+        for key in [
+            Key::ShiftLeft,
+            Key::ShiftRight,
+            Key::ControlLeft,
+            Key::ControlRight,
+        ] {
+            assert_eq!(bit(key), key.modifier());
+        }
+        for key in [Key::AltLeft, Key::AltRight, Key::Meta, Key::MetaRight] {
+            assert_eq!(bit(key), key.modifier());
+        }
+        assert_eq!(bit(Key::Enter), Modifiers::NONE);
+        for held in modifier_keys(
+            Modifiers::CTRL
+                .union(Modifiers::ALT)
+                .union(Modifiers::SHIFT),
+        ) {
+            assert!(!modifier_of(held).is_empty());
+        }
     }
 
     #[test]

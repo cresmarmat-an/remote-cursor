@@ -44,6 +44,21 @@ export interface PcNotice {
     elevatedWindow: boolean;
 }
 
+// Which lock keys are on at the PC.
+export interface PcLocks {
+    capsLock: boolean;
+    numLock: boolean;
+    scrollLock: boolean;
+}
+
+// Screen edges covered by the system bars, camera cutout and phone keyboard, in CSS pixels.
+export interface SafeArea {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+}
+
 const FAILURE_KINDS: readonly FailureKind[] = [
     "wrongCode",
     "pairingLocked",
@@ -85,6 +100,7 @@ export const api = {
     forgetHost: (hostId: string): Promise<void> => invoke("forget_host", { hostId }),
     sendInput: (events: InputEvent[]): Promise<void> => invoke("send_input", { events }),
     setOrientation: (mode: Orientation): Promise<void> => invoke("set_orientation", { mode }),
+    safeArea: (): Promise<SafeArea> => invoke("safe_area"),
     checkUpdate: (): Promise<AvailableUpdate | null> => invoke("check_update"),
     installUpdate: (): Promise<InstallStart> => invoke("install_update"),
     onLinkState: (handler: (event: LinkStateEvent) => void): Promise<UnlistenFn> =>
@@ -93,4 +109,6 @@ export const api = {
         listen<number>("round-trip", (event) => handler(event.payload)),
     onPcNotice: (handler: (notice: PcNotice) => void): Promise<UnlistenFn> =>
         listen<PcNotice>("pc-notice", (event) => handler(event.payload)),
+    onPcLocks: (handler: (locks: PcLocks) => void): Promise<UnlistenFn> =>
+        listen<PcLocks>("pc-locks", (event) => handler(event.payload)),
 };

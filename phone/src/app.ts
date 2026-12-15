@@ -3,7 +3,7 @@
     the user's settings, and reconnecting when Wi-Fi drops for a moment.
 */
 
-import { api, asFailure, type LinkFailure, type LinkStateEvent, type PairedHost } from "./api";
+import { api, asFailure, type LinkFailure, type LinkStateEvent, type PairedHost, type PcLocks } from "./api";
 import { retryDelay } from "./reconnect";
 import { InputSender } from "./sender";
 import { defaultSettings, parseSettings, phoneNameFromUserAgent, type Orientation, type Settings } from "./settings";
@@ -36,11 +36,31 @@ export interface LinkView {
     failure: LinkFailure | null;
 }
 
+const NO_LOCKS: PcLocks = { capsLock: false, numLock: false, scrollLock: false };
+
+/*
+    Android also pushes these values whenever the system bars or keyboard change; reading
+    them at start and on resize covers pushes made before the page loaded. Elsewhere the
+    values are zero.
+*/
+function applySafeArea(): void {
+    api.safeArea()
+        .then((area) => {
+            const style = document.documentElement.style;
+            style.setProperty("--sys-top", `${area.top}px`);
+            style.setProperty("--sys-right", `${area.right}px`);
+            style.setProperty("--sys-bottom", `${area.bottom}px`);
+            style.setProperty("--sys-left", `${area.left}px`);
+        })
+        .catch(() => undefined);
+}
+
 export class App {
     settings: Settings;
     link: LinkView = { phase: "idle", hostId: null, hostName: null, failure: null };
     roundTripMs: number | null = null;
     elevatedWindow = false;
+    pcLocks: PcLocks = NO_LOCKS;
     updateStatus: UpdateStatus = { kind: "unknown" };
     // Set when the saved settings could not be written, so the screen can say so once.
     settingsWarning: string | null = null;
@@ -79,9 +99,15 @@ export class App {
             this.elevatedWindow = notice.elevatedWindow;
             this.view?.update?.();
         });
+        await api.onPcLocks((locks) => {
+            this.pcLocks = locks;
+            this.view?.update?.();
+        });
         window.addEventListener("popstate", () => this.back());
         document.addEventListener("visibilitychange", () => this.onVisibilityChange());
         this.applyOrientation(this.settings.orientation);
+        applySafeArea();
+        window.addEventListener("resize", applySafeArea);
         this.render();
         void this.checkForUpdate();
     }
@@ -244,6 +270,7 @@ export class App {
             // A connect or pair in progress reports its own failure; this is a session that ended.
             this.sender.clear();
             this.elevatedWindow = false;
+            this.pcLocks = NO_LOCKS;
             this.roundTripMs = null;
             const failure = event.failure;
             if (failure !== null && this.link.hostId !== null && isTransient(failure)) {

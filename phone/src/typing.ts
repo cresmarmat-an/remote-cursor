@@ -67,7 +67,7 @@ function isControl(character: string): boolean {
 */
 export function applyModifiers(events: readonly InputEvent[], bits: number): InputEvent[] {
     const [first, ...rest] = events;
-    if (bits === 0 || first === undefined) {
+    if (bits === 0 || typeof first !== "object") {
         return [...events];
     }
     if ("Key" in first) {

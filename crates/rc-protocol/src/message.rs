@@ -56,6 +56,14 @@ pub enum Notice {
     ElevatedWindow { active: bool },
 }
 
+// Whether the PC's lock keys are on, so the phone can light its Caps and Num keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LockKeys {
+    pub caps_lock: bool,
+    pub num_lock: bool,
+    pub scroll_lock: bool,
+}
+
 // Messages the host sends inside an established session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HostMessage {
@@ -63,13 +71,15 @@ pub enum HostMessage {
     PairGranted(PairGrant),
     Pong { id: u32 },
     Notice(Notice),
+    // Sent when a session starts and whenever a lock key changes on the PC.
+    LockKeys(LockKeys),
 }
 
 impl HostMessage {
     pub(crate) fn is_valid(&self) -> bool {
         match self {
             HostMessage::PairGranted(grant) => is_valid_name(&grant.host_name),
-            HostMessage::Pong { .. } | HostMessage::Notice(_) => true,
+            HostMessage::Pong { .. } | HostMessage::Notice(_) | HostMessage::LockKeys(_) => true,
         }
     }
 }

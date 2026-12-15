@@ -15,8 +15,9 @@ impl MouseButton {
 
 /*
     Keys the phone can press. The list is platform neutral; each host maps it to its own
-    key codes. `Char` is for shortcuts such as Ctrl+C, where the host has to press a real
-    key rather than type a character.
+    key codes. `Char` names the key that types that character with no modifiers held, such
+    as 'c' for the C key; the host finds it on the PC's keyboard layout. `Meta` is the left
+    Windows key.
 */
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Key {
@@ -58,10 +59,43 @@ pub enum Key {
     NumpadDivide,
     NumpadDecimal,
     NumpadEnter,
+    ShiftLeft,
+    ShiftRight,
+    ControlLeft,
+    ControlRight,
+    AltLeft,
+    AltRight,
+    MetaRight,
 }
 
 impl Key {
     pub const MAX_FUNCTION_KEY: u8 = 24;
+
+    // True for Shift, Ctrl, Alt and Windows on either side.
+    pub const fn is_modifier(self) -> bool {
+        matches!(
+            self,
+            Key::ShiftLeft
+                | Key::ShiftRight
+                | Key::ControlLeft
+                | Key::ControlRight
+                | Key::AltLeft
+                | Key::AltRight
+                | Key::Meta
+                | Key::MetaRight
+        )
+    }
+
+    // The modifier bit this key holds, or `NONE` for other keys.
+    pub const fn modifier(self) -> Modifiers {
+        match self {
+            Key::ShiftLeft | Key::ShiftRight => Modifiers::SHIFT,
+            Key::ControlLeft | Key::ControlRight => Modifiers::CTRL,
+            Key::AltLeft | Key::AltRight => Modifiers::ALT,
+            Key::Meta | Key::MetaRight => Modifiers::META,
+            _ => Modifiers::NONE,
+        }
+    }
 
     fn is_valid(self) -> bool {
         match self {
@@ -87,6 +121,11 @@ impl Modifiers {
 
     pub const fn union(self, other: Modifiers) -> Modifiers {
         Modifiers(self.0 | other.0)
+    }
+
+    // The modifiers in `self` that are not in `other`.
+    pub const fn without(self, other: Modifiers) -> Modifiers {
+        Modifiers(self.0 & !other.0)
     }
 
     pub const fn contains(self, other: Modifiers) -> bool {
@@ -126,6 +165,13 @@ pub enum InputEvent {
     Text { text: String },
     // One key press and release with the given modifiers held around it.
     Key { key: Key, modifiers: Modifiers },
+    /*
+        A key going down or coming up, as on a hardware keyboard. The host keeps it down
+        until it comes up, repeats it while held and lets go of it when the phone leaves.
+    */
+    KeyState { key: Key, pressed: bool },
+    // Lets go of every key and mouse button the host is holding for this phone.
+    ReleaseAll,
 }
 
 impl InputEvent {
@@ -141,6 +187,8 @@ impl InputEvent {
             InputEvent::Button { .. } => true,
             InputEvent::Text { text } => is_valid_text(text),
             InputEvent::Key { key, modifiers } => key.is_valid() && modifiers.is_valid(),
+            InputEvent::KeyState { key, .. } => key.is_valid(),
+            InputEvent::ReleaseAll => true,
         }
     }
 }
@@ -183,6 +231,21 @@ mod tests {
         assert!(held.contains(Modifiers::ALT));
         assert!(!held.contains(Modifiers::SHIFT));
         assert!(Modifiers::NONE.is_empty());
+        assert_eq!(held.without(Modifiers::CTRL), Modifiers::ALT);
+        assert_eq!(held.without(Modifiers::SHIFT), held);
+    }
+
+    #[test]
+    fn modifier_keys_know_their_bit() {
+        assert_eq!(Key::ShiftLeft.modifier(), Modifiers::SHIFT);
+        assert_eq!(Key::ShiftRight.modifier(), Modifiers::SHIFT);
+        assert_eq!(Key::ControlRight.modifier(), Modifiers::CTRL);
+        assert_eq!(Key::AltRight.modifier(), Modifiers::ALT);
+        assert_eq!(Key::Meta.modifier(), Modifiers::META);
+        assert_eq!(Key::MetaRight.modifier(), Modifiers::META);
+        assert_eq!(Key::Char('a').modifier(), Modifiers::NONE);
+        assert!(Key::AltLeft.is_modifier());
+        assert!(!Key::CapsLock.is_modifier());
     }
 
     #[test]
@@ -249,6 +312,12 @@ mod tests {
         assert!(valid(Key::NumpadDigit(0)));
         assert!(valid(Key::NumpadDigit(9)));
         assert!(!valid(Key::NumpadDigit(10)));
+        let state = |key: Key| InputEvent::KeyState { key, pressed: true }.is_valid();
+        assert!(state(Key::ShiftRight));
+        assert!(state(Key::Char('a')));
+        assert!(!state(Key::Char('\n')));
+        assert!(!state(Key::Function(0)));
+        assert!(InputEvent::ReleaseAll.is_valid());
         let bad_modifiers = InputEvent::Key {
             key: Key::Enter,
             modifiers: Modifiers(0xff),

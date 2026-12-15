@@ -14,7 +14,12 @@ export interface Settings {
     // Shows the navigation keys and number pad beside the main keys in landscape.
     showKeypads: boolean;
     orientation: Orientation;
+    inputMode: InputMode;
 }
+
+// What the control screen shows: both, or one of them on the whole screen.
+export type InputMode = "both" | "keyboard" | "mouse";
+export const INPUT_MODES: readonly InputMode[] = ["both", "keyboard", "mouse"];
 
 // How the screen may turn: with the phone, or held sideways or upright.
 export type Orientation = "auto" | "landscape" | "portrait";
@@ -35,6 +40,7 @@ export function defaultSettings(phoneName: string): Settings {
         multiTouch: true,
         showKeypads: true,
         orientation: "auto",
+        inputMode: "both",
     };
 }
 
@@ -64,8 +70,8 @@ function numberIn(value: unknown, range: { min: number; max: number }, fallback:
         : fallback;
 }
 
-function orientationOr(value: unknown, fallback: Orientation): Orientation {
-    return ORIENTATIONS.find((orientation) => orientation === value) ?? fallback;
+function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+    return options.find((option) => option === value) ?? fallback;
 }
 
 function booleanOr(value: unknown, fallback: boolean): boolean {
@@ -95,7 +101,8 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
         tapToClick: booleanOr(fields["tapToClick"], defaults.tapToClick),
         multiTouch: booleanOr(fields["multiTouch"], defaults.multiTouch),
         showKeypads: booleanOr(fields["showKeypads"], defaults.showKeypads),
-        orientation: orientationOr(fields["orientation"], defaults.orientation),
+        orientation: oneOf(ORIENTATIONS, fields["orientation"], defaults.orientation),
+        inputMode: oneOf(INPUT_MODES, fields["inputMode"], defaults.inputMode),
     };
 }
 

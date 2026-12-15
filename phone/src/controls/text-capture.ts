@@ -23,7 +23,8 @@ export interface TextCapture {
 */
 export function createTextCapture(
     send: (...events: InputEvent[]) => void,
-    takeModifiers: () => number,
+    // Bits for the first character typed, and anything to send after it.
+    takeModifiers: () => { bits: number; after: InputEvent[] },
     onOpenChange: (open: boolean) => void,
 ): TextCapture {
     const element = h("textarea", {
@@ -59,7 +60,8 @@ export function createTextCapture(
         const events = changeToEvents(diffText(previous, current));
         previous = current;
         if (events.length > 0) {
-            send(...applyModifiers(events, takeModifiers()));
+            const { bits, after } = takeModifiers();
+            send(...applyModifiers(events, bits), ...after);
         }
         if (!composing && (current.length === 0 || current.length > RESET_LENGTH || current.includes("\n"))) {
             reset();

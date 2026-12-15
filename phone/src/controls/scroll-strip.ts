@@ -20,7 +20,7 @@ export function createScrollStrip(settings: Settings, send: (...events: InputEve
         const element = h("button", { className: "strip-arrow", attrs: { "aria-label": direction > 0 ? "Scroll up" : "Scroll down" } }, [
             icon(direction > 0 ? "up" : "down"),
         ]);
-        pressable(element, () => send(scroll(0, direction * NOTCH)), true);
+        pressable(element, () => send(scroll(0, direction * NOTCH)));
         return element;
     };
 

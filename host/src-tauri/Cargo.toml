@@ -27,8 +27,7 @@ thiserror.workspace = true
 tokio.workspace = true
 getrandom.workspace = true
 tauri-plugin-single-instance = "2.5.5"
-
-[target.'cfg(windows)'.dependencies]
+# Builds everywhere; only its input and system checks are Windows-only.
 rc-windows = { path = "../../crates/rc-windows" }
 
 [dev-dependencies]

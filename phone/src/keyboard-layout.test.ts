@@ -54,4 +54,18 @@ describe("keyboard layout", () => {
         const f1 = mainBlock().caps.find((placed) => placed.cap.label === "F1")?.cap.action;
         expect(f1?.kind === "key" ? f1.media?.key : undefined).toBe("VolumeMute");
     });
+
+    it("gives left and right modifiers their own keys", () => {
+        const names = mainBlock()
+            .caps.map((placed) => placed.cap.action)
+            .flatMap((action) => (action.kind === "modifier" ? [action.name] : []));
+        expect(names).toEqual(["ShiftLeft", "ShiftRight", "ControlLeft", "Meta", "AltLeft", "AltRight", "Fn", "ControlRight"]);
+    });
+
+    it("puts a light on each lock key", () => {
+        const lights = [...mainBlock().caps, ...navigationBlock().caps, ...numberPadBlock().caps].flatMap((placed) =>
+            placed.cap.light === undefined ? [] : [placed.cap.light],
+        );
+        expect(lights.sort()).toEqual(["capsLock", "numLock", "scrollLock"]);
+    });
 });

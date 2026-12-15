@@ -7,7 +7,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
 
-use crate::keymap::{key_target, modifier_keys, KeyTarget, VirtualKey};
+use crate::keymap::{key_target, modifier_keys, modifier_of, KeyTarget, VirtualKey};
 
 #[derive(Debug, thiserror::Error)]
 pub enum InputError {
@@ -29,12 +29,15 @@ const SCAN_CTRL: u8 = 2;
 const SCAN_ALT: u8 = 4;
 
 /*
-    Sends input to Windows through SendInput. Remembers which mouse buttons it holds so
-    `release_all` can let go of them when a phone disconnects in the middle of a drag.
+    Sends input to Windows through SendInput. Remembers which mouse buttons and keys it
+    holds so `release_all` can let go of them when a phone disconnects mid-drag or with a
+    key down, and nothing stays stuck on the PC.
 */
 #[derive(Debug, Default)]
 pub struct WindowsInput {
     held_buttons: [bool; 3],
+    // Keys pressed and not yet let go of, in the order they went down. At most one entry per key.
+    held_keys: Vec<VirtualKey>,
 }
 
 impl WindowsInput {
@@ -48,13 +51,25 @@ impl WindowsInput {
             InputEvent::Scroll { dx, dy } => self.scroll(*dx, *dy),
             InputEvent::Button { button, pressed } => self.button(*button, *pressed),
             InputEvent::Text { text } => send(&unicode_inputs(text)),
-            InputEvent::Key { key, modifiers } => press_key(*key, *modifiers),
+            // Modifiers already held down stay down; pressing them again would let go of them after.
+            InputEvent::Key { key, modifiers } => {
+                press_key(*key, modifiers.without(self.held_modifiers()))
+            }
+            InputEvent::KeyState { key, pressed } => self.key_state(*key, *pressed),
+            InputEvent::ReleaseAll => self.release_all(),
         }
     }
 
-    // Lets go of every mouse button this sink is holding down.
+    // Lets go of every key and mouse button this sink is holding down.
     pub fn release_all(&mut self) -> Result<(), InputError> {
-        let mut result = Ok(());
+        let releases: Vec<INPUT> = self
+            .held_keys
+            .iter()
+            .rev()
+            .map(|key| key_input(*key, true))
+            .collect();
+        self.held_keys.clear();
+        let mut result = send(&releases);
         for button in MouseButton::ALL {
             if self.held_buttons[button_index(button)] {
                 if let Err(error) = self.button(button, false) {
@@ -63,6 +78,40 @@ impl WindowsInput {
             }
         }
         result
+    }
+
+    /*
+        Presses or lets go of one key. A press of a key that is already down goes through
+        again, which is how a held hardware key repeats. Letting go of a key that is not
+        down does nothing.
+    */
+    fn key_state(&mut self, key: Key, pressed: bool) -> Result<(), InputError> {
+        let virtual_key = match key_target(key) {
+            KeyTarget::Virtual(virtual_key) => virtual_key,
+            // The key that types the character; the modifiers it needs are the person's to hold.
+            KeyTarget::Character(character) => match layout_key(character) {
+                Some((virtual_key, _)) => virtual_key,
+                None if pressed => return Err(InputError::KeyNotOnLayout(character)),
+                None => return Ok(()),
+            },
+        };
+        let held = self.held_keys.contains(&virtual_key);
+        if !pressed && !held {
+            return Ok(());
+        }
+        send(&[key_input(virtual_key, !pressed)])?;
+        if pressed && !held {
+            self.held_keys.push(virtual_key);
+        } else if !pressed {
+            self.held_keys.retain(|existing| *existing != virtual_key);
+        }
+        Ok(())
+    }
+
+    fn held_modifiers(&self) -> Modifiers {
+        self.held_keys
+            .iter()
+            .fold(Modifiers::NONE, |held, key| held.union(modifier_of(*key)))
     }
 
     fn scroll(&mut self, dx: i32, dy: i32) -> Result<(), InputError> {

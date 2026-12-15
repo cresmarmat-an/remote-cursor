@@ -1,12 +1,27 @@
 import { h } from "../../../shared/dom";
 import type { App, ScreenView } from "../app";
-import { cleanName, ORIENTATIONS, POINTER_SPEED_RANGE, SCROLL_SPEED_RANGE, type Orientation, type Settings } from "../settings";
+import {
+    cleanName,
+    INPUT_MODES,
+    ORIENTATIONS,
+    POINTER_SPEED_RANGE,
+    SCROLL_SPEED_RANGE,
+    type InputMode,
+    type Orientation,
+    type Settings,
+} from "../settings";
 import type { UpdateStatus } from "../updates";
 
 const ORIENTATION_LABELS: Record<Orientation, string> = {
     auto: "Turn with phone",
     landscape: "Sideways",
     portrait: "Upright",
+};
+
+const INPUT_MODE_LABELS: Record<InputMode, string> = {
+    both: "Keyboard and mouse",
+    keyboard: "Keyboard",
+    mouse: "Mouse",
 };
 
 type Range = { min: number; max: number; step: number };
@@ -108,6 +123,9 @@ export function settingsScreen(app: App): ScreenView {
         h("div", { className: "settings-grid" }, [
             h("section", { className: "card stack" }, [
                 h("h2", { text: "Screen" }),
+                choice("Show on the control screen", INPUT_MODES, INPUT_MODE_LABELS, draft.inputMode, (value) => {
+                    draft = { ...draft, inputMode: value };
+                }),
                 choice("Screen orientation", ORIENTATIONS, ORIENTATION_LABELS, draft.orientation, (value) => {
                     draft = { ...draft, orientation: value };
                 }),
@@ -139,7 +157,7 @@ export function settingsScreen(app: App): ScreenView {
                 h("h2", { text: "Keyboard" }),
                 toggle(
                     "Navigation keys and number pad",
-                    "Shown beside the main keys when the phone is sideways. Hide them for bigger keys.",
+                    "Shown beside the main keys when there is room. Hide them for bigger keys.",
                     draft.showKeypads,
                     (value) => {
                         draft = { ...draft, showKeypads: value };

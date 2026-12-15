@@ -7,6 +7,7 @@
 mod commands;
 mod devices;
 mod pairing;
+mod repeat;
 mod server;
 mod sink;
 mod state;

@@ -24,6 +24,13 @@ export type NamedKey =
     | "PrintScreen"
     | "CapsLock"
     | "Meta"
+    | "MetaRight"
+    | "ShiftLeft"
+    | "ShiftRight"
+    | "ControlLeft"
+    | "ControlRight"
+    | "AltLeft"
+    | "AltRight"
     | "ContextMenu"
     | "VolumeUp"
     | "VolumeDown"
@@ -54,7 +61,9 @@ export type InputEvent =
     | { Scroll: { dx: number; dy: number } }
     | { Button: { button: MouseButton; pressed: boolean } }
     | { Text: { text: string } }
-    | { Key: { key: Key; modifiers: number } };
+    | { Key: { key: Key; modifiers: number } }
+    | { KeyState: { key: Key; pressed: boolean } }
+    | "ReleaseAll";
 
 // Limits the PC enforces; anything over them is refused.
 export const MAX_POINTER_DELTA = 4096;
@@ -78,6 +87,15 @@ export function text(value: string): InputEvent {
     return { Text: { text: value } };
 }
 
+// A whole key press: down and up, with the given modifiers held around it.
 export function key(value: Key, modifiers = 0): InputEvent {
     return { Key: { key: value, modifiers } };
 }
+
+// One half of a key press, so a key can be held like a physical one.
+export function keyState(value: Key, pressed: boolean): InputEvent {
+    return { KeyState: { key: value, pressed } };
+}
+
+// Lets go of every key and mouse button the PC still holds for this phone.
+export const RELEASE_ALL: InputEvent = "ReleaseAll";

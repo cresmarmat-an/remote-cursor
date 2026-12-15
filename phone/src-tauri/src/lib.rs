@@ -10,11 +10,12 @@ mod commands;
 mod discovery;
 mod hosts;
 mod link;
+mod screen;
 mod updates;
 
 use std::sync::{Arc, Mutex};
 
-use rc_protocol::Notice;
+use rc_protocol::{LockKeys, Notice};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -27,11 +28,20 @@ const HOSTS_FILE: &str = "paired-pcs.json";
 const LINK_EVENT: &str = "link";
 const ROUND_TRIP_EVENT: &str = "round-trip";
 const NOTICE_EVENT: &str = "pc-notice";
+const LOCKS_EVENT: &str = "pc-locks";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NoticeView {
     elevated_window: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocksView {
+    caps_lock: bool,
+    num_lock: bool,
+    scroll_lock: bool,
 }
 
 // Forwards link events to the screen.
@@ -53,6 +63,17 @@ impl LinkEvents for ScreenEvents {
             NOTICE_EVENT,
             NoticeView {
                 elevated_window: active,
+            },
+        );
+    }
+
+    fn lock_keys(&self, locks: LockKeys) {
+        let _emitted = self.0.emit(
+            LOCKS_EVENT,
+            LocksView {
+                caps_lock: locks.caps_lock,
+                num_lock: locks.num_lock,
+                scroll_lock: locks.scroll_lock,
             },
         );
     }
@@ -86,7 +107,8 @@ pub fn run() {
             updates::app_version,
             updates::check_update,
             updates::install_update,
-            updates::set_orientation,
+            screen::set_orientation,
+            screen::safe_area,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

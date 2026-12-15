@@ -1,13 +1,13 @@
 import { h } from "../../../shared/dom";
 import type { App, ScreenView } from "../app";
 import { Keyboard } from "../controls/keyboard";
-import { KeyControls } from "../controls/keys";
 import { createScrollStrip } from "../controls/scroll-strip";
 import { createTextCapture } from "../controls/text-capture";
-import { createMouseButtons, createTrackpad } from "../controls/trackpad";
+import { createMouseButtons, createTrackpad, type ModifierHooks } from "../controls/trackpad";
 import { icon, type IconName } from "../icons";
-import { StickyModifiers } from "../modifiers";
+import { KeyState } from "../key-state";
 import type { InputEvent } from "../protocol";
+import { INPUT_MODES, type InputMode } from "../settings";
 
 interface WakeLockHandle {
     release(): Promise<void>;
@@ -19,10 +19,22 @@ interface WakeLockApi {
 
 const LANDSCAPE = "(orientation: landscape)";
 
+const MODE_ICONS: Record<InputMode, IconName> = {
+    both: "keyboardAndMouse",
+    keyboard: "keyboard",
+    mouse: "mouse",
+};
+
+const MODE_NAMES: Record<InputMode, string> = {
+    both: "keyboard and mouse",
+    keyboard: "keyboard only",
+    mouse: "mouse only",
+};
+
 /*
-    The trackpad and keys for a connected PC. Held sideways it shows the full keyboard
-    above the trackpad; held upright it shows the trackpad with a key bar, since a full
-    keyboard is too small to hit at that width.
+    The keyboard and trackpad for a connected PC. The input mode picks what fills the
+    screen: both, the keyboard alone or the trackpad alone. Sideways, the keyboard sits
+    above the trackpad; upright, the trackpad sits above the main keys.
 */
 export function controlScreen(app: App): ScreenView {
     const send = (...events: InputEvent[]): void => {
@@ -30,14 +42,35 @@ export function controlScreen(app: App): ScreenView {
             app.sender.push(...events);
         }
     };
-    const modifiers = new StickyModifiers();
-    const trackpad = createTrackpad(app.settings, send);
-    const keyboard = new Keyboard(send, modifiers);
-    const keys = new KeyControls(send, modifiers);
+    const keys = new KeyState();
+    const keyboard = new Keyboard(send, keys);
+    // Clicks and scrolls pick up held modifiers; the caps then show what was used up.
+    const modifierHooks: ModifierHooks = {
+        engage: (id) => {
+            const events = keys.engage(id);
+            keyboard.refresh();
+            return events;
+        },
+        finish: (id) => {
+            const events = keys.finish(id);
+            keyboard.refresh();
+            return events;
+        },
+    };
+    const trackpad = createTrackpad(app.settings, send, modifierHooks);
+    const mouseButtons = createMouseButtons(send, modifierHooks);
     keyboard.setKeypadsShown(app.settings.showKeypads);
 
     const iconButton = (name: IconName, label: string, onClick: () => void): HTMLButtonElement =>
         h("button", { className: "tool-button", attrs: { "aria-label": label, title: label }, onClick }, [icon(name)]);
+
+    const modeButton = h("button", { className: "tool-button" });
+    modeButton.addEventListener("click", () => {
+        const index = INPUT_MODES.indexOf(app.settings.inputMode);
+        const next = INPUT_MODES[(index + 1) % INPUT_MODES.length] ?? "both";
+        app.saveSettings({ ...app.settings, inputMode: next });
+        layout();
+    });
 
     const keypadsButton = iconButton("keypads", "Show or hide the navigation keys and number pad", () => {
         const showKeypads = !app.settings.showKeypads;
@@ -55,32 +88,14 @@ export function controlScreen(app: App): ScreenView {
     const capture = createTextCapture(
         send,
         () => {
-            const bits = modifiers.consume();
-            refreshKeys();
-            return bits;
+            const taken = keys.takeForText();
+            keyboard.refresh();
+            return taken;
         },
         (open) => phoneKeyboardButton.classList.toggle("locked", open),
     );
     phoneKeyboardButton.addEventListener("pointerdown", (event) => {
         // Keeps the field focused, so this button closes the keyboard instead of reopening it.
-        event.preventDefault();
-        if (capture.isOpen()) {
-            capture.close();
-        } else {
-            capture.open();
-        }
-    });
-
-    let showingPanel = false;
-    const morePanel = keys.panel();
-    const moreKeysButton = h("button", { className: "key", text: "More keys" });
-    moreKeysButton.addEventListener("click", () => {
-        showingPanel = !showingPanel;
-        moreKeysButton.classList.toggle("locked", showingPanel);
-        portraitSurface.replaceChildren(showingPanel ? morePanel : trackpad.element);
-    });
-    const portraitKeyboardButton = h("button", { className: "key", text: "Keyboard" });
-    portraitKeyboardButton.addEventListener("pointerdown", (event) => {
         event.preventDefault();
         if (capture.isOpen()) {
             capture.close();
@@ -95,7 +110,7 @@ export function controlScreen(app: App): ScreenView {
     const overlay = h("div", { className: "overlay", attrs: { hidden: "" } });
 
     const top = h("header", { className: "control-top" }, [
-        h("div", { className: "top-side" }, [iconButton("disconnect", "Disconnect", () => app.disconnect())]),
+        h("div", { className: "top-side" }, [iconButton("disconnect", "Disconnect", () => app.disconnect()), modeButton]),
         h("div", { className: "status-pill" }, [statusDot, statusText]),
         h("div", { className: "top-side end" }, [
             phoneKeyboardButton,
@@ -104,14 +119,8 @@ export function controlScreen(app: App): ScreenView {
         ]),
     ]);
 
-    const mouseButtons = createMouseButtons(send);
-    const padColumn = h("div", { className: "pad-column" });
+    const padColumn = h("div", { className: "pad-column" }, [trackpad.element, mouseButtons]);
     const pointerDeck = h("div", { className: "pointer-deck" }, [createScrollStrip(app.settings, send), padColumn]);
-    const portraitSurface = h("div", { className: "surface" });
-    const portraitBar = keys.bar([portraitKeyboardButton, moreKeysButton]);
-    // Only worth saying when the screen is free to turn.
-    const portraitHint = h("p", { className: "muted small center", text: "Turn your phone sideways for the full keyboard." });
-    portraitHint.hidden = app.settings.orientation !== "auto";
     const deck = h("div", { className: "deck" });
 
     const element = h("div", { className: "screen control" }, [
@@ -121,26 +130,39 @@ export function controlScreen(app: App): ScreenView {
         capture.element,
     ]);
 
-    function refreshKeys(): void {
-        keyboard.refresh();
-        keys.refresh();
-    }
-
-    // Moves the shared trackpad and controls into the layout that fits the phone's turn.
+    // Places the keyboard and trackpad for the input mode and the way the phone is held.
     const landscape = window.matchMedia(LANDSCAPE);
+    let shownMode: InputMode | null = null;
     function layout(): void {
+        const mode = app.settings.inputMode;
+        if (shownMode !== null && shownMode !== mode) {
+            // Keys or buttons on a surface that goes away must not stay down on the PC.
+            send(...keys.releaseAll());
+            trackpad.reset();
+        }
+        shownMode = mode;
         element.classList.toggle("landscape", landscape.matches);
-        if (landscape.matches) {
-            showingPanel = false;
-            moreKeysButton.classList.remove("locked");
-            padColumn.replaceChildren(trackpad.element, mouseButtons);
+        element.classList.toggle("portrait", !landscape.matches);
+        for (const each of INPUT_MODES) {
+            element.classList.toggle(`mode-${each}`, each === mode);
+        }
+        const label = `Showing ${MODE_NAMES[mode]}. Tap to switch.`;
+        modeButton.replaceChildren(icon(MODE_ICONS[mode]));
+        modeButton.setAttribute("aria-label", label);
+        modeButton.title = label;
+        keypadsButton.hidden = mode === "mouse";
+        phoneKeyboardButton.hidden = mode === "mouse";
+        if (mode === "mouse") {
+            capture.close();
+            deck.replaceChildren(pointerDeck);
+        } else if (mode === "keyboard") {
+            deck.replaceChildren(keyboard.element);
+        } else if (landscape.matches) {
             deck.replaceChildren(keyboard.element, pointerDeck);
         } else {
-            portraitSurface.replaceChildren(trackpad.element);
-            padColumn.replaceChildren(portraitSurface, mouseButtons);
-            deck.replaceChildren(pointerDeck, portraitBar, portraitHint);
+            deck.replaceChildren(pointerDeck, keyboard.element);
         }
-        refreshKeys();
+        keyboard.refresh();
     }
     landscape.addEventListener("change", layout);
     layout();
@@ -159,6 +181,7 @@ export function controlScreen(app: App): ScreenView {
         } else {
             statusText.textContent = `Not connected · ${host}`;
         }
+        keyboard.setLights(app.pcLocks);
 
         notice.toggleAttribute("hidden", !(app.elevatedWindow && link.phase === "connected"));
         notice.textContent =
@@ -168,9 +191,10 @@ export function controlScreen(app: App): ScreenView {
             overlay.toggleAttribute("hidden", true);
             return;
         }
+        // The PC let go of everything when the connection ended.
         trackpad.reset();
-        modifiers.clear();
-        refreshKeys();
+        keys.reset();
+        keyboard.refresh();
         overlay.toggleAttribute("hidden", false);
         if (link.phase === "closed") {
             overlay.replaceChildren(
@@ -185,11 +209,24 @@ export function controlScreen(app: App): ScreenView {
         }
     }
 
-    // Keeps the phone screen on while it is being used as a trackpad, where supported.
+    /*
+        Leaving the app, even for a moment, lets go of every key and button, so nothing
+        stays held on the PC while no finger is on the phone. The screen is kept on while
+        the app is in front, where supported.
+    */
     let wakeLock: WakeLockHandle | null = null;
     const wakeLockApi = (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock;
-    const holdScreenOn = (): void => {
-        if (wakeLockApi === undefined || document.visibilityState !== "visible") {
+    const onVisibility = (): void => {
+        if (document.visibilityState !== "visible") {
+            const release = keys.releaseAll();
+            if (app.link.phase === "connected") {
+                app.sender.pushNow(...release);
+            }
+            trackpad.reset();
+            keyboard.refresh();
+            return;
+        }
+        if (wakeLockApi === undefined) {
             return;
         }
         wakeLockApi
@@ -199,16 +236,17 @@ export function controlScreen(app: App): ScreenView {
             })
             .catch(() => undefined);
     };
-    document.addEventListener("visibilitychange", holdScreenOn);
-    holdScreenOn();
+    document.addEventListener("visibilitychange", onVisibility);
+    onVisibility();
 
     update();
     return {
         element,
         update,
         dispose: () => {
+            send(...keys.releaseAll());
             landscape.removeEventListener("change", layout);
-            document.removeEventListener("visibilitychange", holdScreenOn);
+            document.removeEventListener("visibilitychange", onVisibility);
             void wakeLock?.release().catch(() => undefined);
             capture.close();
         },

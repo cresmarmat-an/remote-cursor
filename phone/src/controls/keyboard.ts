@@ -1,17 +1,21 @@
 import { h } from "../../../shared/dom";
+import type { KeyState, Modifier } from "../key-state";
 import {
     mainBlock,
     navigationBlock,
     numberPadBlock,
     type Block,
     type Cap,
+    type LockLight,
     type PlacedCap,
 } from "../keyboard-layout";
-import type { ModifierName, StickyModifiers } from "../modifiers";
-import { key, type InputEvent } from "../protocol";
-import { pressable } from "./press";
+import type { InputEvent, Key } from "../protocol";
+import { holdable } from "./press";
 
 type Send = (...events: InputEvent[]) => void;
+
+// Which lock keys are on at the PC, as it last reported.
+export type LockLights = Readonly<Record<LockLight, boolean>>;
 
 interface FunctionCap {
     element: HTMLElement;
@@ -20,17 +24,20 @@ interface FunctionCap {
 }
 
 /*
-    The full landscape keyboard. It shares its sticky modifiers with the portrait key bar,
-    so a modifier set in one layout still applies after the phone turns.
+    The on-screen keyboard: a main block, a navigation block and a number pad. Every key
+    goes down when touched and up when let go, so holding a key repeats it on the PC and
+    holding Alt while tapping Tab walks through windows.
 */
 export class Keyboard {
     readonly element: HTMLElement;
-    private readonly modifierCaps: Array<[ModifierName, HTMLElement]> = [];
+    private readonly modifierCaps: Array<[Modifier, HTMLElement]> = [];
     private readonly functionCaps: FunctionCap[] = [];
+    private readonly lightCaps: Array<[LockLight, HTMLElement]> = [];
+    private nextId = 0;
 
     constructor(
         private readonly send: Send,
-        private readonly modifiers: StickyModifiers,
+        private readonly keys: KeyState,
     ) {
         this.element = h("div", { className: "keyboard" }, [
             this.block(mainBlock(), "key-block main-keys"),
@@ -43,15 +50,22 @@ export class Keyboard {
         this.element.classList.toggle("compact", !shown);
     }
 
-    // Brings modifier and Fn labels up to date, such as after a change in the other layout.
+    setLights(lights: LockLights): void {
+        for (const [light, element] of this.lightCaps) {
+            element.classList.toggle("lit", lights[light]);
+        }
+    }
+
+    // Brings modifier and Fn labels up to date with the key state.
     refresh(): void {
         for (const [name, element] of this.modifierCaps) {
-            const mode = this.modifiers.mode(name);
-            element.classList.toggle("once", mode === "once");
-            element.classList.toggle("locked", mode === "locked");
-            element.setAttribute("aria-pressed", mode === "off" ? "false" : "true");
+            const { held, latch } = this.keys.view(name);
+            element.classList.toggle("held", held);
+            element.classList.toggle("once", latch === "once");
+            element.classList.toggle("locked", latch === "locked");
+            element.setAttribute("aria-pressed", held || latch !== "off" ? "true" : "false");
         }
-        const fnOn = this.modifiers.mode("fn") !== "off";
+        const fnOn = this.keys.fnActive();
         for (const { element, label, cap } of this.functionCaps) {
             const media = cap.action.kind === "key" ? cap.action.media : undefined;
             const showMedia = fnOn && media !== undefined;
@@ -76,43 +90,50 @@ export class Keyboard {
         const element = h("button", { className: "cap", attrs: { "aria-label": cap.label } }, [
             cap.shifted === undefined ? null : h("span", { className: "cap-shifted", text: cap.shifted }),
             label,
+            cap.light === undefined ? null : h("span", { className: "cap-light" }),
         ]);
         element.style.gridColumn = `${placed.column} / span ${placed.columns}`;
         element.style.gridRow = `${placed.row} / span ${placed.rows}`;
+        if (cap.light !== undefined) {
+            this.lightCaps.push([cap.light, element]);
+        }
 
         const action = cap.action;
         if (action.kind === "modifier") {
             element.classList.add("modifier");
             this.modifierCaps.push([action.name, element]);
-            pressable(element, () => this.tapModifier(action.name), false);
+            holdable(
+                element,
+                () => this.update(this.keys.modifierDown(action.name)),
+                () => this.update(this.keys.modifierUp(action.name)),
+            );
             return element;
         }
         if (action.media !== undefined) {
             this.functionCaps.push({ element, label, cap });
         }
-        pressable(
+        const id = `cap-${this.nextId++}`;
+        // The key chosen on touch down, so Fn changing mid-press cannot leave a key stuck.
+        let pressed: Key | null = null;
+        holdable(
             element,
             () => {
-                const fnOn = this.modifiers.mode("fn") !== "off";
-                const target = fnOn && action.media !== undefined ? action.media.key : action.key;
-                this.send(key(target, this.modifiers.consume()));
-                this.refresh();
+                pressed = this.keys.fnActive() && action.media !== undefined ? action.media.key : action.key;
+                this.update(this.keys.keyDown(id, pressed));
             },
-            action.repeats,
+            () => {
+                if (pressed !== null) {
+                    this.update(this.keys.keyUp(id, pressed));
+                    pressed = null;
+                }
+            },
         );
         return element;
     }
 
-    /*
-        Win works like the other modifiers, except that tapping it while it waits for a key
-        presses Win on its own, which opens Start. Locking Win is rarely wanted; Start is.
-    */
-    private tapModifier(name: ModifierName): void {
-        if (name === "meta" && this.modifiers.mode("meta") === "once") {
-            this.modifiers.release("meta");
-            this.send(key("Meta", this.modifiers.consume()));
-        } else {
-            this.modifiers.tap(name);
+    private update(events: InputEvent[]): void {
+        if (events.length > 0) {
+            this.send(...events);
         }
         this.refresh();
     }

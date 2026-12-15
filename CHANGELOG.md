@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2
+
+- Update both apps. The phone and the PC now talk in a newer way, so 0.1.2 doesn't connect to 0.1.1 or older.
+- The phone layout fits the screen upright and sideways. The app keeps clear of the status bar, navigation bar, camera cutout and the phone's own keyboard.
+- Choose what the control screen shows: keyboard and mouse, keyboard only, or mouse only. Change it in Settings or with the button at the top of the control screen. The choice is remembered.
+- The on-screen keyboard works like a real one. Keys go down when touched and up when let go, so holding a key repeats it at the PC's own repeat speed, and Alt held with Tab walks through windows.
+- Left and right Shift, Ctrl, Alt and Win are separate keys. Hold a modifier while pressing other keys, or tap it to use it once, tap twice to lock it, and tap again to let go. Tap Win twice to open Start.
+- Held modifiers also apply to clicks and scrolling, such as Ctrl and scroll to zoom.
+- Caps Lock, Num Lock and Scroll Lock have lights that show the PC's real state.
+- Every held key and button is let go when the connection drops, when you switch what the screen shows, and when you leave the app.
+- Upright, the trackpad sits above the main keys. The portrait key bar and its key panel are gone; the full keyboard replaces them.
+- Windows doesn't let any app send Ctrl+Alt+Del or Win+L, so those still have to be pressed on the PC.
+
 ## 0.1.1
 
 - Fixed: the Android app closed when you scanned the QR code. The scanner now runs inside the app, and camera problems show a message instead.

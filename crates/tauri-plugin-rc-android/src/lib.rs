@@ -1,7 +1,8 @@
 /*
     Android-only helpers for the Remote Cursor phone app. Tauri's WebView cannot lock
-    the screen orientation or hand a downloaded APK to the system installer, so these
-    run in Kotlin (see android/src/main/java). The plugin's Android manifest also
+    the screen orientation, hand a downloaded APK to the system installer or tell the
+    page how much of the screen the system bars cover, so these run in Kotlin (see
+    android/src/main/java). The plugin's Android manifest also
     declares the camera permission that the in-app QR scanner needs. On other
     platforms every call reports that it is not supported.
 */
@@ -33,6 +34,15 @@ pub enum InstallStart {
     NeedsPermission,
     // Not running on Android.
     Unsupported,
+}
+
+// Space the system bars, camera cutout and on-screen keyboard cover, in CSS pixels.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct SafeArea {
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+    pub left: f64,
 }
 
 pub struct RcAndroid<R: Runtime> {
@@ -75,6 +85,20 @@ impl<R: Runtime> RcAndroid<R> {
         {
             let _ = (mode, &self.runtime);
             Ok(())
+        }
+    }
+
+    // The screen edges the page must keep clear of. Zero where nothing covers the page.
+    pub fn safe_area(&self) -> Result<SafeArea, String> {
+        #[cfg(target_os = "android")]
+        {
+            self.handle
+                .run_mobile_plugin::<SafeArea>("safeArea", ())
+                .map_err(|error| error.to_string())
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            Ok(SafeArea::default())
         }
     }
 

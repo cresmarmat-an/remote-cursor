@@ -100,11 +100,3 @@ pub async fn install_update<R: Runtime>(
         .ok_or_else(|| "The update was saved under a name Android can't open.".to_owned())?;
     app.rc_android().install_apk(path)
 }
-
-#[tauri::command]
-pub fn set_orientation<R: Runtime>(
-    app: AppHandle<R>,
-    mode: tauri_plugin_rc_android::Orientation,
-) -> Result<(), String> {
-    app.rc_android().set_orientation(mode)
-}

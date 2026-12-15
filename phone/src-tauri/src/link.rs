@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use rc_link::{connect_pair, connect_resume, LinkError, PairingCode, Session};
 use rc_protocol::{
-    encode_hex, ClientMessage, DeviceId, HostMessage, InputEvent, Notice, PairGrant, RejectReason,
-    DEVICE_SECRET_LEN,
+    encode_hex, ClientMessage, DeviceId, HostMessage, InputEvent, LockKeys, Notice, PairGrant,
+    RejectReason, DEVICE_SECRET_LEN,
 };
 use serde::Serialize;
 use tokio::net::TcpStream;
@@ -80,6 +80,7 @@ pub trait LinkEvents: Send + Sync + 'static {
     fn state(&self, event: LinkStateEvent);
     fn round_trip(&self, millis: f64);
     fn notice(&self, notice: Notice);
+    fn lock_keys(&self, locks: LockKeys);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -476,6 +477,7 @@ async fn run_session(
                         }
                     }
                     Some(Ok(HostMessage::Notice(notice))) => events.notice(notice),
+                    Some(Ok(HostMessage::LockKeys(locks))) => events.lock_keys(locks),
                     Some(Ok(HostMessage::PairGranted(_))) => {}
                     Some(Err(error)) => break Some(lost(error)),
                     None => break Some(LinkFailure::new(FailureKind::Lost, "The PC closed the connection.")),
@@ -530,6 +532,7 @@ mod tests {
         states: Vec<LinkStateEvent>,
         round_trips: usize,
         notices: Vec<Notice>,
+        locks: Vec<LockKeys>,
     }
 
     #[derive(Default)]
@@ -559,11 +562,20 @@ mod tests {
         fn notice(&self, notice: Notice) {
             self.0.lock().expect("lock").notices.push(notice);
         }
+
+        fn lock_keys(&self, locks: LockKeys) {
+            self.0.lock().expect("lock").locks.push(locks);
+        }
     }
 
     const SECRET: [u8; DEVICE_SECRET_LEN] = [5; DEVICE_SECRET_LEN];
     const DEVICE: DeviceId = DeviceId([6; DEVICE_ID_LEN]);
     const HOST_ID: [u8; 16] = [4; 16];
+    const CAPS_ON: LockKeys = LockKeys {
+        caps_lock: true,
+        num_lock: false,
+        scroll_lock: false,
+    };
 
     fn code() -> PairingCode {
         PairingCode::parse("123456").expect("code")
@@ -604,6 +616,11 @@ mod tests {
             }))
             .await
             .expect("notice");
+        session
+            .writer
+            .send_host(&HostMessage::LockKeys(CAPS_ON))
+            .await
+            .expect("locks");
         let mut received = Vec::new();
         loop {
             match session.reader.recv_client().await {
@@ -660,7 +677,8 @@ mod tests {
         ];
         link.send_input(sent.clone()).expect("send");
         let watched = Arc::clone(&events);
-        wait_for(|| !watched.0.lock().expect("lock").notices.is_empty()).await;
+        wait_for(|| !watched.0.lock().expect("lock").locks.is_empty()).await;
+        assert_eq!(events.0.lock().expect("lock").locks, [CAPS_ON]);
 
         link.disconnect();
         assert_eq!(pc.await.expect("pc"), sent);

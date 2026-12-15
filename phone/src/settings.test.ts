@@ -20,6 +20,7 @@ describe("parseSettings", () => {
             multiTouch: false,
             showKeypads: false,
             orientation: "portrait",
+            inputMode: "mouse",
         });
         expect(parseSettings(saved, defaults)).toEqual({
             phoneName: "My phone",
@@ -30,6 +31,7 @@ describe("parseSettings", () => {
             multiTouch: false,
             showKeypads: false,
             orientation: "portrait",
+            inputMode: "mouse",
         });
     });
 
@@ -43,6 +45,14 @@ describe("parseSettings", () => {
             expect(parseSettings(JSON.stringify({ orientation }), defaults).orientation).toBe("auto");
         }
         expect(parseSettings(JSON.stringify({ orientation: "landscape" }), defaults).orientation).toBe("landscape");
+    });
+
+    it("shows keyboard and mouse unless a known input mode was saved", () => {
+        expect(defaults.inputMode).toBe("both");
+        for (const inputMode of ["trackpad", "", null, 2, "Keyboard"]) {
+            expect(parseSettings(JSON.stringify({ inputMode }), defaults).inputMode).toBe("both");
+        }
+        expect(parseSettings(JSON.stringify({ inputMode: "keyboard" }), defaults).inputMode).toBe("keyboard");
     });
 
     it("refuses an empty name", () => {

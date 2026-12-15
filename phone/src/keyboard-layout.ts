@@ -4,12 +4,13 @@
     the keyboard here without touching how keys are drawn or sent.
 */
 
-import type { ModifierName } from "./modifiers";
+import type { Modifier } from "./key-state";
 import type { Key } from "./protocol";
 
-export type CapAction =
-    | { kind: "key"; key: Key; repeats: boolean; media?: MediaAlternative }
-    | { kind: "modifier"; name: ModifierName };
+export type CapAction = { kind: "key"; key: Key; media?: MediaAlternative } | { kind: "modifier"; name: Modifier };
+
+// Lock keys whose light shows the PC's own state.
+export type LockLight = "capsLock" | "numLock" | "scrollLock";
 
 // What a function key does while Fn is on.
 export interface MediaAlternative {
@@ -22,6 +23,7 @@ export interface Cap {
     // The character Shift gives, shown small above the label.
     shifted?: string;
     action: CapAction;
+    light?: LockLight;
 }
 
 // A cap placed on a grid: columns and rows start at 1, as in CSS grid lines.
@@ -46,16 +48,20 @@ export const ROW_COUNT = 6;
 
 type Slot = { cap: Cap; width: number } | { gap: number };
 
-function press(label: string, key: Key, repeats = true): Cap {
-    return { label, action: { kind: "key", key, repeats } };
+function press(label: string, key: Key): Cap {
+    return { label, action: { kind: "key", key } };
 }
 
-function modifier(label: string, name: ModifierName): Cap {
+function lockKey(label: string, key: Key, light: LockLight): Cap {
+    return { label, action: { kind: "key", key }, light };
+}
+
+function modifier(label: string, name: Modifier): Cap {
     return { label, action: { kind: "modifier", name } };
 }
 
 function char(character: string, shifted?: string): Cap {
-    const cap: Cap = { label: character.toUpperCase(), action: { kind: "key", key: { Char: character }, repeats: true } };
+    const cap: Cap = { label: character.toUpperCase(), action: { kind: "key", key: { Char: character } } };
     // A space in a shifted string means the key has no shifted character worth showing.
     if (shifted !== undefined && shifted !== " ") {
         cap.shifted = shifted;
@@ -74,7 +80,7 @@ const MEDIA_BY_FUNCTION: Readonly<Record<number, MediaAlternative>> = {
 
 function functionKey(number: number): Cap {
     const media = MEDIA_BY_FUNCTION[number];
-    const action: CapAction = { kind: "key", key: { Function: number }, repeats: false };
+    const action: CapAction = { kind: "key", key: { Function: number } };
     if (media !== undefined) {
         action.media = media;
     }
@@ -96,7 +102,7 @@ function characters(base: string, shifted: string): Slot[] {
 
 const MAIN_ROWS: readonly (readonly Slot[])[] = [
     [
-        one(press("Esc", "Escape", false)),
+        one(press("Esc", "Escape")),
         { gap: 1 },
         ...[1, 2, 3, 4].map((number) => one(functionKey(number))),
         { gap: 0.5 },
@@ -107,20 +113,24 @@ const MAIN_ROWS: readonly (readonly Slot[])[] = [
     [...characters("`1234567890-=", "~!@#$%^&*()_+"), wide(press("Backspace", "Backspace"), 2)],
     [wide(press("Tab", "Tab"), 1.5), ...characters("qwertyuiop[]", "          {}"), wide(char("\\", "|"), 1.5)],
     [
-        wide(press("Caps", "CapsLock", false), 1.75),
+        wide(lockKey("Caps", "CapsLock", "capsLock"), 1.75),
         ...characters("asdfghjkl;'", "         :\""),
         wide(press("Enter", "Enter"), 2.25),
     ],
-    [wide(modifier("Shift", "shift"), 2.25), ...characters("zxcvbnm,./", "       <>?"), wide(modifier("Shift", "shift"), 2.75)],
     [
-        wide(modifier("Ctrl", "ctrl"), 1.25),
-        wide(modifier("Win", "meta"), 1.25),
-        wide(modifier("Alt", "alt"), 1.25),
+        wide(modifier("Shift", "ShiftLeft"), 2.25),
+        ...characters("zxcvbnm,./", "       <>?"),
+        wide(modifier("Shift", "ShiftRight"), 2.75),
+    ],
+    [
+        wide(modifier("Ctrl", "ControlLeft"), 1.25),
+        wide(modifier("Win", "Meta"), 1.25),
+        wide(modifier("Alt", "AltLeft"), 1.25),
         wide(press("Space", "Space"), 6.25),
-        wide(modifier("Alt", "alt"), 1.25),
-        wide(modifier("Fn", "fn"), 1.25),
-        wide(press("Menu", "ContextMenu", false), 1.25),
-        wide(modifier("Ctrl", "ctrl"), 1.25),
+        wide(modifier("Alt", "AltRight"), 1.25),
+        wide(modifier("Fn", "Fn"), 1.25),
+        wide(press("Menu", "ContextMenu"), 1.25),
+        wide(modifier("Ctrl", "ControlRight"), 1.25),
     ],
 ];
 
@@ -150,10 +160,10 @@ export function navigationBlock(): Block {
         columns: 3,
         rows: ROW_COUNT,
         caps: [
-            at(press("PrtSc", "PrintScreen", false), 1, 1),
-            at(press("ScrLk", "ScrollLock", false), 2, 1),
-            at(press("Pause", "Pause", false), 3, 1),
-            at(press("Ins", "Insert", false), 1, 2),
+            at(press("PrtSc", "PrintScreen"), 1, 1),
+            at(lockKey("ScrLk", "ScrollLock", "scrollLock"), 2, 1),
+            at(press("Pause", "Pause"), 3, 1),
+            at(press("Ins", "Insert"), 1, 2),
             at(press("Home", "Home"), 2, 2),
             at(press("PgUp", "PageUp"), 3, 2),
             at(press("Del", "Delete"), 1, 3),
@@ -168,7 +178,7 @@ export function navigationBlock(): Block {
 }
 
 function digit(value: number): Cap {
-    return { label: String(value), action: { kind: "key", key: { NumpadDigit: value }, repeats: true } };
+    return { label: String(value), action: { kind: "key", key: { NumpadDigit: value } } };
 }
 
 export function numberPadBlock(): Block {
@@ -176,7 +186,7 @@ export function numberPadBlock(): Block {
         columns: 4,
         rows: ROW_COUNT,
         caps: [
-            at(press("Num", "NumLock", false), 1, 2),
+            at(lockKey("Num", "NumLock", "numLock"), 1, 2),
             at(press("/", "NumpadDivide"), 2, 2),
             at(press("*", "NumpadMultiply"), 3, 2),
             at(press("-", "NumpadSubtract"), 4, 2),

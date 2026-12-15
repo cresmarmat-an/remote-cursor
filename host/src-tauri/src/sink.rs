@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use rc_protocol::InputEvent;
+use rc_protocol::{InputEvent, LockKeys};
+use rc_windows::RepeatTiming;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -9,7 +10,7 @@ pub struct SinkError(pub String);
 // Where input from the phone ends up. Windows uses SendInput; tests record the events.
 pub trait InputSink: Send {
     fn apply(&mut self, event: &InputEvent) -> Result<(), SinkError>;
-    // Lets go of any mouse button still held, for when a phone goes away mid-drag.
+    // Lets go of every key and mouse button still held, for when a phone goes away mid-press.
     fn release_all(&mut self) -> Result<(), SinkError>;
 }
 
@@ -17,6 +18,10 @@ pub trait InputSink: Send {
 pub trait SystemProbe: Send + Sync {
     // True when the window in front will not receive our input.
     fn foreground_protected(&self) -> bool;
+    // The PC's own key repeat delay and rate, so held keys feel like its keyboard.
+    fn key_repeat(&self) -> RepeatTiming;
+    // Which lock keys are on, for the lights on the phone's keyboard.
+    fn lock_keys(&self) -> LockKeys;
 }
 
 pub type SinkFactory = Arc<dyn Fn() -> Box<dyn InputSink> + Send + Sync>;
@@ -24,7 +29,7 @@ pub type SinkFactory = Arc<dyn Fn() -> Box<dyn InputSink> + Send + Sync>;
 #[cfg(windows)]
 mod platform {
     use super::*;
-    use rc_windows::{foreground_window_is_protected, WindowsInput};
+    use rc_windows::{foreground_window_is_protected, keyboard_repeat, lock_keys, WindowsInput};
 
     struct WindowsSink(WindowsInput);
 
@@ -47,6 +52,14 @@ mod platform {
     impl SystemProbe for WindowsProbe {
         fn foreground_protected(&self) -> bool {
             foreground_window_is_protected()
+        }
+
+        fn key_repeat(&self) -> RepeatTiming {
+            keyboard_repeat()
+        }
+
+        fn lock_keys(&self) -> LockKeys {
+            lock_keys()
         }
     }
 
@@ -84,6 +97,14 @@ mod platform {
     impl SystemProbe for NoProbe {
         fn foreground_protected(&self) -> bool {
             false
+        }
+
+        fn key_repeat(&self) -> RepeatTiming {
+            RepeatTiming::DEFAULT
+        }
+
+        fn lock_keys(&self) -> LockKeys {
+            LockKeys::default()
         }
     }
 

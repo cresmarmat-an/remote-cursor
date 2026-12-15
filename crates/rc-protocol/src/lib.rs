@@ -19,11 +19,14 @@ pub use handshake::{DeviceId, HelloReply, HelloRequest, RejectReason, DEVICE_ID_
 pub use hex::{decode_hex, encode_hex};
 pub use input::{InputEvent, Key, Modifiers, MouseButton};
 pub use message::{
-    is_valid_name, ClientMessage, HostMessage, Notice, PairGrant, DEVICE_SECRET_LEN,
+    is_valid_name, ClientMessage, HostMessage, LockKeys, Notice, PairGrant, DEVICE_SECRET_LEN,
 };
 
-// Version of the message format. Both sides refuse a peer that speaks another version.
-pub const PROTOCOL_VERSION: u16 = 1;
+/*
+    Version of the message format. Both sides refuse a peer that speaks another version.
+    Version 2 added key down and up events, left and right modifiers and lock key state.
+*/
+pub const PROTOCOL_VERSION: u16 = 2;
 
 // UDP port the host listens on for discovery probes.
 pub const DISCOVERY_PORT: u16 = 47823;

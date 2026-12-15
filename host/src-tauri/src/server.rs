@@ -2,16 +2,20 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rc_link::{accept_pair, accept_resume, read_hello, reject, LinkError, Session, SessionReader};
+use rc_link::{
+    accept_pair, accept_resume, read_hello, reject, LinkError, Session, SessionReader,
+    SessionWriter,
+};
 use rc_protocol::{
-    ClientMessage, DecodeError, DeviceId, DiscoveryProbe, DiscoveryReply, HostMessage, Notice,
-    PairGrant, RejectReason, PROTOCOL_VERSION,
+    ClientMessage, DecodeError, DeviceId, DiscoveryProbe, DiscoveryReply, HostMessage, InputEvent,
+    LockKeys, Notice, PairGrant, RejectReason, PROTOCOL_VERSION,
 };
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
-use tokio::time::{interval, timeout, MissedTickBehavior};
+use tokio::time::{interval, sleep_until, timeout, MissedTickBehavior};
 
 use crate::pairing::AttemptOutcome;
+use crate::repeat::{Repeater, SILENCE_LIMIT};
 use crate::sink::{InputSink, SinkFactory, SystemProbe};
 use crate::state::Shared;
 
@@ -251,44 +255,69 @@ impl Server {
         let mut last_heard = Instant::now();
         let mut protected = false;
         let mut reported_input_error = false;
+        let mut repeater = Repeater::new(self.probe.key_repeat());
+        let mut locks = self.probe.lock_keys();
+        let greeting = writer.send_host(&HostMessage::LockKeys(locks)).await;
 
-        let reason = loop {
-            tokio::select! {
-                _ = &mut cancel => break "disconnected from this PC".to_owned(),
-                received = messages.recv() => {
-                    let message = match received {
-                        Some(Ok(message)) => message,
-                        Some(Err(error)) => break end_reason(&error),
-                        None => break "the connection closed".to_owned(),
-                    };
-                    last_heard = Instant::now();
-                    match message {
-                        ClientMessage::Ping { id } => {
-                            if let Err(error) = writer.send_host(&HostMessage::Pong { id }).await {
-                                break end_reason(&error);
+        let reason = if let Err(error) = greeting {
+            end_reason(&error)
+        } else {
+            loop {
+                tokio::select! {
+                    _ = &mut cancel => break "disconnected from this PC".to_owned(),
+                    received = messages.recv() => {
+                        let message = match received {
+                            Some(Ok(message)) => message,
+                            Some(Err(error)) => break end_reason(&error),
+                            None => break "the connection closed".to_owned(),
+                        };
+                        last_heard = Instant::now();
+                        match message {
+                            ClientMessage::Ping { id } => {
+                                if let Err(error) = writer.send_host(&HostMessage::Pong { id }).await {
+                                    break end_reason(&error);
+                                }
                             }
-                        }
-                        ClientMessage::Input(event) => {
-                            if let Err(error) = input.0.apply(&event) {
-                                if !reported_input_error {
-                                    reported_input_error = true;
-                                    self.shared.update(|core| core.note(format!("Some input did not go through: {error}.")));
+                            ClientMessage::Input(event) => {
+                                if let Err(error) = input.0.apply(&event) {
+                                    if !reported_input_error {
+                                        reported_input_error = true;
+                                        self.shared.update(|core| core.note(format!("Some input did not go through: {error}.")));
+                                    }
+                                }
+                                repeater.observe(&event, last_heard);
+                                if touches_keys(&event) {
+                                    if let Err(error) = report_locks(&mut writer, self.probe.as_ref(), &mut locks).await {
+                                        break end_reason(&error);
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                _ = checks.tick() => {
-                    if last_heard.elapsed() > IDLE_TIMEOUT {
-                        break "the phone stopped answering".to_owned();
+                    () = sleep_until(repeat_deadline(&repeater)), if repeater.due().is_some() => {
+                        // A phone that went quiet mid-press must not leave a key typing forever.
+                        if last_heard.elapsed() > SILENCE_LIMIT {
+                            repeater.stop();
+                        } else if let Some(press) = repeater.fire(Instant::now()) {
+                            // A failed repeat is reported by the press it repeats.
+                            let _repeated = input.0.apply(&press);
+                        }
                     }
-                    let now_protected = self.probe.foreground_protected();
-                    if now_protected != protected {
-                        protected = now_protected;
-                        self.shared.update(|core| core.protected_window = now_protected);
-                        let notice = HostMessage::Notice(Notice::ElevatedWindow { active: now_protected });
-                        if let Err(error) = writer.send_host(&notice).await {
+                    _ = checks.tick() => {
+                        if last_heard.elapsed() > IDLE_TIMEOUT {
+                            break "the phone stopped answering".to_owned();
+                        }
+                        if let Err(error) = report_locks(&mut writer, self.probe.as_ref(), &mut locks).await {
                             break end_reason(&error);
+                        }
+                        let now_protected = self.probe.foreground_protected();
+                        if now_protected != protected {
+                            protected = now_protected;
+                            self.shared.update(|core| core.protected_window = now_protected);
+                            let notice = HostMessage::Notice(Notice::ElevatedWindow { active: now_protected });
+                            if let Err(error) = writer.send_host(&notice).await {
+                                break end_reason(&error);
+                            }
                         }
                     }
                 }
@@ -302,7 +331,35 @@ impl Server {
     }
 }
 
-// Releases held mouse buttons however the session ends.
+fn repeat_deadline(repeater: &Repeater) -> tokio::time::Instant {
+    let due = repeater
+        .due()
+        .unwrap_or_else(|| Instant::now() + FOREGROUND_CHECK);
+    tokio::time::Instant::from_std(due)
+}
+
+fn touches_keys(event: &InputEvent) -> bool {
+    matches!(
+        event,
+        InputEvent::Key { .. } | InputEvent::KeyState { .. } | InputEvent::ReleaseAll
+    )
+}
+
+// Tells the phone when a lock key changed, whoever pressed it.
+async fn report_locks(
+    writer: &mut SessionWriter,
+    probe: &dyn SystemProbe,
+    reported: &mut LockKeys,
+) -> Result<(), LinkError> {
+    let current = probe.lock_keys();
+    if current == *reported {
+        return Ok(());
+    }
+    *reported = current;
+    writer.send_host(&HostMessage::LockKeys(current)).await
+}
+
+// Releases held keys and mouse buttons however the session ends.
 struct HeldInput(Box<dyn InputSink>);
 
 impl Drop for HeldInput {
@@ -365,7 +422,8 @@ mod tests {
     use std::sync::Mutex;
 
     use rc_link::{connect_pair, connect_resume, PairingCode};
-    use rc_protocol::{InputEvent, MouseButton};
+    use rc_protocol::{Key, MouseButton};
+    use rc_windows::RepeatTiming;
 
     use super::*;
     use crate::devices::{DeviceStore, LoadOutcome};
@@ -398,17 +456,34 @@ mod tests {
         }
     }
 
-    struct FixedProbe(bool);
+    const TEST_REPEAT: RepeatTiming = RepeatTiming {
+        delay: Duration::from_millis(40),
+        interval: Duration::from_millis(15),
+    };
+
+    struct FixedProbe {
+        protected: bool,
+        locks: Arc<Mutex<LockKeys>>,
+    }
 
     impl SystemProbe for FixedProbe {
         fn foreground_protected(&self) -> bool {
-            self.0
+            self.protected
+        }
+
+        fn key_repeat(&self) -> RepeatTiming {
+            TEST_REPEAT
+        }
+
+        fn lock_keys(&self) -> LockKeys {
+            *self.locks.lock().expect("locks")
         }
     }
 
     struct Harness {
         shared: Arc<Shared>,
         log: Log,
+        locks: Arc<Mutex<LockKeys>>,
         port: u16,
         _folder: TempFolder,
     }
@@ -435,7 +510,12 @@ mod tests {
         let log: Log = Arc::default();
         let sink_log = Arc::clone(&log);
         let sinks: SinkFactory = Arc::new(move || Box::new(RecordingSink(Arc::clone(&sink_log))));
-        let server = Server::new(Arc::clone(&shared), sinks, Arc::new(FixedProbe(protected)));
+        let locks: Arc<Mutex<LockKeys>> = Arc::default();
+        let probe = FixedProbe {
+            protected,
+            locks: Arc::clone(&locks),
+        };
+        let server = Server::new(Arc::clone(&shared), sinks, Arc::new(probe));
         let config = ServerConfig {
             bind_ip: IpAddr::from([127, 0, 0, 1]),
             session_port: 0,
@@ -445,6 +525,7 @@ mod tests {
         Harness {
             shared,
             log,
+            locks,
             port,
             _folder: TempFolder(folder),
         }
@@ -482,6 +563,7 @@ mod tests {
             panic!("expected a pairing grant");
         };
         assert_eq!(grant.host_name, "Test-PC");
+        expect_locks(&mut session, LockKeys::default()).await;
 
         let events = [
             InputEvent::PointerMove { dx: 3, dy: 4 },
@@ -528,6 +610,7 @@ mod tests {
             connect_resume(stream, grant.device_id, &grant.device_secret, "Test Phone")
                 .await
                 .expect("resume");
+        expect_locks(&mut session, LockKeys::default()).await;
         session
             .writer
             .send_client(&ClientMessage::Ping { id: 6 })
@@ -587,6 +670,7 @@ mod tests {
         else {
             panic!("expected a pairing grant");
         };
+        expect_locks(&mut session, LockKeys::default()).await;
         let shared = Arc::clone(&harness.shared);
         wait_for(|| shared.read(|core| core.view().connected.is_some()) == Some(true)).await;
 
@@ -624,9 +708,89 @@ mod tests {
             session.reader.recv_host().await.expect("grant"),
             HostMessage::PairGranted(_)
         ));
+        expect_locks(&mut session, LockKeys::default()).await;
         assert_eq!(
             session.reader.recv_host().await.expect("notice"),
             HostMessage::Notice(Notice::ElevatedWindow { active: true })
         );
+    }
+
+    async fn expect_locks(session: &mut Session, expected: LockKeys) {
+        assert_eq!(
+            session.reader.recv_host().await.expect("locks"),
+            HostMessage::LockKeys(expected)
+        );
+    }
+
+    async fn paired_session(harness: &Harness) -> Session {
+        let stream = TcpStream::connect(("127.0.0.1", harness.port))
+            .await
+            .expect("connect");
+        let mut session = connect_pair(stream, &current_code(harness), "Test Phone")
+            .await
+            .expect("pair");
+        assert!(matches!(
+            session.reader.recv_host().await.expect("grant"),
+            HostMessage::PairGranted(_)
+        ));
+        expect_locks(&mut session, LockKeys::default()).await;
+        session
+    }
+
+    #[tokio::test]
+    async fn lock_key_changes_reach_the_phone() {
+        let harness = start(false).await;
+        let mut session = paired_session(&harness).await;
+        let caps_on = LockKeys {
+            caps_lock: true,
+            ..LockKeys::default()
+        };
+        *harness.locks.lock().expect("locks") = caps_on;
+        expect_locks(&mut session, caps_on).await;
+    }
+
+    #[tokio::test]
+    async fn held_key_repeats_until_released() {
+        let harness = start(false).await;
+        let mut session = paired_session(&harness).await;
+        let down = InputEvent::KeyState {
+            key: Key::Char('a'),
+            pressed: true,
+        };
+        let up = InputEvent::KeyState {
+            key: Key::Char('a'),
+            pressed: false,
+        };
+        session
+            .writer
+            .send_client(&ClientMessage::Input(down.clone()))
+            .await
+            .expect("down");
+        let log = Arc::clone(&harness.log);
+        let count_down = move || {
+            log.lock()
+                .expect("log")
+                .iter()
+                .filter(|recorded| **recorded == Recorded::Event(down.clone()))
+                .count()
+        };
+        let counter = count_down.clone();
+        wait_for(move || counter() >= 3).await;
+        session
+            .writer
+            .send_client(&ClientMessage::Input(up.clone()))
+            .await
+            .expect("up");
+        let log = Arc::clone(&harness.log);
+        wait_for(move || {
+            log.lock()
+                .expect("log")
+                .contains(&Recorded::Event(up.clone()))
+        })
+        .await;
+        let settled = count_down();
+        tokio::time::sleep(TEST_REPEAT.delay * 3).await;
+        assert_eq!(count_down(), settled);
+        drop(session);
     }
 }
